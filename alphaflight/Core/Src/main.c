@@ -43,6 +43,8 @@
 #include "osd.h"
 #include "mmc5983ma.h"
 #include "power_measurement.h"
+#include <stdbool.h>
+#include <stdint.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -73,6 +75,8 @@ DMA_HandleTypeDef hdma_adc1;
 
 I2C_HandleTypeDef hi2c1;
 I2C_HandleTypeDef hi2c2;
+
+IWDG_HandleTypeDef hiwdg1;
 
 SD_HandleTypeDef hsd1;
 
@@ -124,12 +128,18 @@ static void MX_TIM8_Init(void);
 static void MX_TIM4_Init(void);
 static void MX_TIM23_Init(void);
 static void MX_ADC1_Init(void);
+static void MX_IWDG1_Init(void);
 /* USER CODE BEGIN PFP */
 
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+
+uint32_t IWDG_RESET_COUNTER(const task_info_t* info){
+    HAL_IWDG_Refresh(&hiwdg1);
+    return 0;
+}
 
 /* USER CODE END 0 */
 
@@ -199,6 +209,7 @@ int main(void)
   MX_TIM4_Init();
   MX_TIM23_Init();
   MX_ADC1_Init();
+  MX_IWDG1_Init();
   /* USER CODE BEGIN 2 */
   
   STATUS_LED_INIT();
@@ -245,6 +256,7 @@ int main(void)
   CRSF_SET_PARSER_TASK_PID(SCHEDULER_REGISTER_TASK(CRSF_PARSE_DMA, 100, false, 50, 150, 50, "CRSF Parsing"));
   GPS_SET_PARSER_TASK_PID(SCHEDULER_REGISTER_TASK(GPS_PARSE_DMA, 100, false, 50, 150, 50, "GPS Parsing"));
   SCHEDULER_REGISTER_TASK(FC_DIRECT_LAW, HZ_TO_US(200), false, 0, 0, 10, "FC Dir Law");
+  SCHEDULER_REGISTER_TASK(IWDG_RESET_COUNTER, HZ_TO_US(10), false, 0, 0, 1000, "Watchdog bumper");
   LOG_SET_TASK_PID(SCHEDULER_REGISTER_TASK(LOG_RUN, HZ_TO_US(LOG_GET_FREQUENCY()), false, 0, 0, 10, "SD Logger"));
   SCHEDULER_REGISTER_TASK(BARO_READ_DATA, HZ_TO_US(25), false, HZ_TO_US(30), HZ_TO_US(20), 30, "Baro read");
   SCHEDULER_REGISTER_TASK(CRSF_TELEMETRY, HZ_TO_US(20), false, 0, 0, 10, "CRSF Telemetry");
@@ -322,6 +334,13 @@ void SystemClock_Config(void)
 
    /* Wait till HSE is ready */
   while(LL_RCC_HSE_IsReady() != 1)
+  {
+
+  }
+  LL_RCC_LSI_Enable();
+
+   /* Wait till LSI is ready */
+  while(LL_RCC_LSI_IsReady() != 1)
   {
 
   }
@@ -639,6 +658,35 @@ static void MX_I2C2_Init(void)
   /* USER CODE BEGIN I2C2_Init 2 */
 
   /* USER CODE END I2C2_Init 2 */
+
+}
+
+/**
+  * @brief IWDG1 Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_IWDG1_Init(void)
+{
+
+  /* USER CODE BEGIN IWDG1_Init 0 */
+
+  /* USER CODE END IWDG1_Init 0 */
+
+  /* USER CODE BEGIN IWDG1_Init 1 */
+
+  /* USER CODE END IWDG1_Init 1 */
+  hiwdg1.Instance = IWDG1;
+  hiwdg1.Init.Prescaler = IWDG_PRESCALER_32;
+  hiwdg1.Init.Window = 0;
+  hiwdg1.Init.Reload = 999;
+  if (HAL_IWDG_Init(&hiwdg1) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN IWDG1_Init 2 */
+
+  /* USER CODE END IWDG1_Init 2 */
 
 }
 

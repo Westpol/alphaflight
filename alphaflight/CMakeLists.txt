@@ -65,6 +65,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     "peripherals/Src/usb.c"
     "peripherals/Src/dshot.c"
     "peripherals/Src/osd.c"
+    "peripherals/Src/independent_watchdog.c"
     "other/Src/serial_parser.c"
     "other/Src/config.c"
     "other/Src/filesystem.c"
