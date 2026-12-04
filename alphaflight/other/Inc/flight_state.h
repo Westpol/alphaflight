@@ -4,6 +4,7 @@
 #define FLIGHT_STATE_H
 
 #include <stdint.h>
+#include "common.h"
 
 typedef enum{
     CONTROL_MODE_DIRECT_LAW = 0,
@@ -45,5 +46,8 @@ typedef struct{
     uint32_t system_flags;
     uint32_t flight_flags;
 } FLIGHT_STATE;
+
+bool FLIGHT_STATE_GET_BOOT_IWDG_RESET_FLAG(void);
+void FLIGHT_STATE_CHECK_IWDF_RESET_FLAG(void);
 
 #endif
