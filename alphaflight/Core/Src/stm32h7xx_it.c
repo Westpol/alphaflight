@@ -598,7 +598,7 @@ void TIM17_IRQHandler(void)
 
   /* USER CODE END TIM17_IRQn 0 */
   /* USER CODE BEGIN TIM17_IRQn 1 */
-    TIM17->SR &= ~(TIM_SR_UIF);  // reset interrupt flag
+    LL_TIM_ClearFlag_UPDATE(TIM17);  // reset interrupt flag
     IWDG_RESET_COUNTER_INTERRUPT();
   /* USER CODE END TIM17_IRQn 1 */
 }

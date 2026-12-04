@@ -1878,6 +1878,7 @@ void Error_Handler(void)
   bool led_toggle = false;
   while (1)
   {
+    HAL_IWDG_Refresh(&hiwdg1);
     if(((int32_t)(MILLIS32() - now) >= 400 && led_toggle) || ((int32_t)(MILLIS32() - now) >= 50 && !led_toggle)){
       if(led_toggle){
         STATUS_LED_SET_R(999);
