@@ -26,6 +26,7 @@
 #include "stm32h723xx.h"
 #include "stm32h7xx_hal.h"
 #include "stm32h7xx_ll_dma.h"
+#include "stm32h7xx_ll_tim.h"
 #include "stm32h7xx_ll_usart.h"
 #include "lsm6dso.h"
 #include "dshot.h"
@@ -34,6 +35,7 @@
 #include "osd.h"
 #include "common.h"
 #include "power_measurement.h"
+#include "independent_watchdog.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -73,7 +75,6 @@ extern SD_HandleTypeDef hsd1;
 extern DMA_HandleTypeDef hdma_spi1_rx;
 extern DMA_HandleTypeDef hdma_spi1_tx;
 extern SPI_HandleTypeDef hspi1;
-extern TIM_HandleTypeDef htim17;
 extern DMA_HandleTypeDef hdma_uart8_rx;
 extern DMA_HandleTypeDef hdma_uart8_tx;
 extern DMA_HandleTypeDef hdma_usart2_rx;
@@ -596,9 +597,9 @@ void TIM17_IRQHandler(void)
   /* USER CODE BEGIN TIM17_IRQn 0 */
 
   /* USER CODE END TIM17_IRQn 0 */
-  HAL_TIM_IRQHandler(&htim17);
   /* USER CODE BEGIN TIM17_IRQn 1 */
-
+    TIM17->SR &= ~(TIM_SR_UIF);  // reset interrupt flag
+    IWDG_RESET_COUNTER_INTERRUPT();
   /* USER CODE END TIM17_IRQn 1 */
 }
 
