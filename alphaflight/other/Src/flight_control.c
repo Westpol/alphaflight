@@ -57,9 +57,5 @@ uint32_t FC_DIRECT_LAW(const task_info_t* task){
         STATUS_LED_SET_R(0);
     }
 
-    if(crsf.channel[11] > 1800){
-        while(1);   // REMOVE, FUCKING REMOVE BEFORE FLIGHT
-    }
-
     return 0;
 }
