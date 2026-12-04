@@ -684,7 +684,7 @@ static void MX_IWDG1_Init(void)
   {
   }
 
-  LL_IWDG_SetWindow(IWDG1, 0);
+  LL_IWDG_ReloadCounter(IWDG1);
   /* USER CODE BEGIN IWDG1_Init 2 */
 
   /* USER CODE END IWDG1_Init 2 */
