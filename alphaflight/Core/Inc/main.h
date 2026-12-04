@@ -31,6 +31,7 @@ extern "C" {
 
 #include "stm32h7xx_ll_cordic.h"
 #include "stm32h7xx_ll_crc.h"
+#include "stm32h7xx_ll_iwdg.h"
 #include "stm32h7xx_ll_rcc.h"
 #include "stm32h7xx_ll_crs.h"
 #include "stm32h7xx_ll_bus.h"

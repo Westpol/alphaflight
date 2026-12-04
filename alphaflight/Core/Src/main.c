@@ -77,8 +77,6 @@ DMA_HandleTypeDef hdma_adc1;
 I2C_HandleTypeDef hi2c1;
 I2C_HandleTypeDef hi2c2;
 
-IWDG_HandleTypeDef hiwdg1;
-
 SD_HandleTypeDef hsd1;
 
 SPI_HandleTypeDef hspi1;
@@ -209,7 +207,7 @@ int main(void)
   MX_IWDG1_Init();
   MX_TIM17_Init();
   /* USER CODE BEGIN 2 */
-  IWDG_INIT(&hiwdg1, TIM17);
+  IWDG_INIT(IWDG1, TIM17);
   IWDG_DISABLE();
   
   STATUS_LED_INIT();
@@ -678,14 +676,15 @@ static void MX_IWDG1_Init(void)
   /* USER CODE BEGIN IWDG1_Init 1 */
 
   /* USER CODE END IWDG1_Init 1 */
-  hiwdg1.Instance = IWDG1;
-  hiwdg1.Init.Prescaler = IWDG_PRESCALER_32;
-  hiwdg1.Init.Window = 0;
-  hiwdg1.Init.Reload = 999;
-  if (HAL_IWDG_Init(&hiwdg1) != HAL_OK)
+  LL_IWDG_Enable(IWDG1);
+  LL_IWDG_EnableWriteAccess(IWDG1);
+  LL_IWDG_SetPrescaler(IWDG1, LL_IWDG_PRESCALER_32);
+  LL_IWDG_SetReloadCounter(IWDG1, 999);
+  while (LL_IWDG_IsReady(IWDG1) != 1)
   {
-    Error_Handler();
   }
+
+  LL_IWDG_SetWindow(IWDG1, 0);
   /* USER CODE BEGIN IWDG1_Init 2 */
 
   /* USER CODE END IWDG1_Init 2 */
@@ -1878,7 +1877,7 @@ void Error_Handler(void)
   bool led_toggle = false;
   while (1)
   {
-    HAL_IWDG_Refresh(&hiwdg1);
+    LL_IWDG_ReloadCounter(IWDG1);
     if(((int32_t)(MILLIS32() - now) >= 400 && led_toggle) || ((int32_t)(MILLIS32() - now) >= 50 && !led_toggle)){
       if(led_toggle){
         STATUS_LED_SET_R(999);
