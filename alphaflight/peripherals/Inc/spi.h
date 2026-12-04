@@ -15,6 +15,7 @@ typedef enum{
 } SPI_RETURN_TYPE;
 
 typedef enum{
+    SPI_DEVICE_NONE,
     SPI_DEVICE_BARO,
     SPI_DEVICE_IMU,
     SPI_DEVICE_MAGNETO

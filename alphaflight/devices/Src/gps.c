@@ -57,7 +57,7 @@ typedef struct __attribute__((packed)){
 static struct __attribute__((packed)){
     uint8_t header_1;
     uint8_t header_2;
-    uint8_t class;
+    uint8_t ubx_class;
     uint8_t id;
     uint16_t len;
     gps_nav_pvt_t data;
@@ -154,9 +154,9 @@ uint32_t GPS_PARSE_DMA(const task_info_t* task){
         if (write_so_far >= 6) {
             for(uint16_t i = read_so_far; i < write_so_far - 5; i++){   // search new data for header
                 if(0xb5 == gps_dma_buffer[i] && 0x62 == gps_dma_buffer[i + 1]){ // check for header
-                    uint8_t class = gps_dma_buffer[i + 2];
+                    uint8_t ubx_class = gps_dma_buffer[i + 2];
                     uint8_t id = gps_dma_buffer[i + 3];
-                    if(class == 0x01 && id == 0x07){    // nav pvt
+                    if(ubx_class == 0x01 && id == 0x07){    // nav pvt
                         uint16_t len = ((uint16_t)gps_dma_buffer[i + 5] << 8) | gps_dma_buffer[i + 4];
                         if(i + len + 8 > write_so_far) return 1;    // not all of the packet there yet, try again later
 
@@ -170,7 +170,7 @@ uint32_t GPS_PARSE_DMA(const task_info_t* task){
                         gps_convert_data();
                         goto found_packet;
                     }
-                    else if(class == 0x01 && id == 0x12){   // velned
+                    else if(ubx_class == 0x01 && id == 0x12){   // velned
                         uint16_t len = ((uint16_t)gps_dma_buffer[i + 5] << 8) | gps_dma_buffer[i + 4];
                         if(i + len + 8 > write_so_far) return 1;    // not all of the packet there yet, try again later
                         gps_parser.read_point = i + len + 8;

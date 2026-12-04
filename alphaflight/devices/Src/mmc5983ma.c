@@ -1,6 +1,6 @@
 #include "mmc5983ma.h"
 
-SPI_DEVICE spi_device = 0;
+SPI_DEVICE spi_device = SPI_DEVICE_NONE;
 
 MAGNETO_RETURN_TYPE MAGNETO_INIT(SPI_DEVICE device){
     spi_device = device;

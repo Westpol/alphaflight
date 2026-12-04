@@ -55,23 +55,29 @@ CRSF_LINK_T CRSF_GET_LINK_DATA(void){
 
 #define RAW_CHANNEL_TO_SERVO (1000.0f / 1639.0f)
 uint32_t CRSF_PARSE_DMA(const task_info_t* task){
+
+    uint8_t len = 0;
+    uint16_t last_package_byte_pos = 0;
+    uint8_t crc = 0;
+    uint8_t type = 0;
+
     uint16_t package_start = crsf_parser.last_interrupt;
     uint16_t package_end = crsf_parser.current_interrupt;
 
     if(crsf_dma_buffer[package_start] != 0xC8) goto parsing_error;  // check header
-    uint8_t len = crsf_dma_buffer[package_start + 1];   // store length
+    len = crsf_dma_buffer[package_start + 1];   // store length
     if(len < 2 || len > 62) goto parsing_error;     // sanity check length
-    uint16_t last_package_byte_pos = (package_start + 2 + len) % DMA_BUFFER_SIZE;
+    last_package_byte_pos = (package_start + 2 + len) % DMA_BUFFER_SIZE;
     if(last_package_byte_pos > package_end) goto parsing_error_wrap;     // check if whole message has already arrived
     
     for(uint8_t i = 0; i < len; i++){
         crsf_packet[i] = crsf_dma_buffer[(package_start + i + 2) % DMA_BUFFER_SIZE];
     }
 
-    uint8_t crc = crc8(crsf_packet, len -1);
+    crc = crc8(crsf_packet, len -1);
     if(crc != crsf_packet[len - 1]) goto parsing_error_crc;
 
-    uint8_t type = crsf_packet[0];
+    type = crsf_packet[0];
 
     if(type == 0x16){   // channels
         crsf_fc_channels.channel_raw[0]  = (crsf_packet[1]       | crsf_packet[2] << 8) & 0x07FF;
