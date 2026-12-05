@@ -74,6 +74,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     "other/Src/mixer.c"
     "other/Src/flight_state.c"
     "other/Src/test.cpp"
+    "other/Src/emergency_mode.c"
     # Add user sources here
 )
 

@@ -48,6 +48,6 @@ typedef struct{
 } FLIGHT_STATE;
 
 bool FLIGHT_STATE_GET_BOOT_IWDG_RESET_FLAG(void);
-void FLIGHT_STATE_CHECK_IWDF_RESET_FLAG(void);
+void FLIGHT_STATE_CHECK_RESET_FLAGS(void);
 
 #endif

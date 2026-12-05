@@ -18,6 +18,8 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "stm32h723xx.h"
+#include "stm32h7xx_hal.h"
 #include "usb_device.h"
 
 /* Private includes ----------------------------------------------------------*/
@@ -45,6 +47,8 @@
 #include "power_measurement.h"
 #include "independent_watchdog.h"
 #include "flight_state.h"
+#include "emergency_mode.h"
+
 #include <stdbool.h>
 #include <stdint.h>
 /* USER CODE END Includes */
@@ -131,12 +135,50 @@ static void MX_ADC1_Init(void);
 static void MX_IWDG1_Init(void);
 static void MX_TIM17_Init(void);
 /* USER CODE BEGIN PFP */
-
+static void EMERGENCY_MODE_MINIMAL_STARTUP(void);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+static void EMERGENCY_MODE_MINIMAL_STARTUP(void){
+  MPU_Config();
+  SCB_EnableICache();
+  SCB_EnableDCache();
 
+  HAL_Init();
+  SystemClock_Config();
+  PeriphCommonClock_Config();
+
+  MX_GPIO_Init();
+  MX_DMA_Init();
+  MX_CORDIC_Init();
+  MX_CRC_Init();
+
+  MX_SPI1_Init(); // gyro, accel and magneto
+  MX_SPI4_Init();
+
+  MX_TIM1_Init(); // just all of them, no issue if they aren't used
+  MX_TIM2_Init();
+  MX_TIM3_Init();
+  MX_TIM4_Init();
+  MX_TIM8_Init();
+  MX_TIM23_Init();
+  MX_TIM24_Init();
+
+  MX_UART4_Init();  // same here
+  MX_UART5_Init();
+  MX_UART7_Init();
+  MX_UART8_Init();
+  MX_USART2_UART_Init();
+  MX_USART3_UART_Init();
+  
+  MX_IWDG1_Init();
+  MX_TIM17_Init();
+
+  // either add setup here or in EMERGENCY_MODE_RUN (forward handlers)
+
+  EMERGENCY_MODE_RUN();
+}
 /* USER CODE END 0 */
 
 /**
@@ -147,9 +189,12 @@ int main(void)
 {
 
   /* USER CODE BEGIN 1 */
-    FLIGHT_STATE_CHECK_IWDF_RESET_FLAG();
+    FLIGHT_STATE_CHECK_RESET_FLAGS();
   if(FLIGHT_STATE_GET_BOOT_IWDG_RESET_FLAG()){
-    // call emergency mode
+    EMERGENCY_MODE_MINIMAL_STARTUP();
+
+    // should never reach this point, ERROR_HANDLER to precent faulty inits
+    Error_Handler();
   }
   /* USER CODE END 1 */
 
@@ -216,17 +261,9 @@ int main(void)
   
   STATUS_LED_INIT();
 
-  //PASSTHROUGH_START(&huart8);
-
-  extern uint32_t alphaflight_cpp_test(void);
-
-  uint32_t result = alphaflight_cpp_test();
-
   if(CONFIG_STORE_TO_SD_DEFAULTS() != CONFIG_OKAY) Error_Handler();
 
   if(CONFIG_LOAD_FROM_SD() != CONFIG_OKAY) Error_Handler();   // load complete FC config
-
-  //fs_reset_superblock();
 
   if(TIMER_INIT(TIM23, TIM24) != TIMER_INIT_OKAY) Error_Handler();  // timer init for MICROS32 and MILLIS32
   
