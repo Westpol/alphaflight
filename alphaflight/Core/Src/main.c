@@ -151,31 +151,27 @@ static void EMERGENCY_MODE_MINIMAL_STARTUP(void){
 
   MX_GPIO_Init();
   MX_DMA_Init();
-  MX_CORDIC_Init();
   MX_CRC_Init();
 
-  MX_SPI1_Init(); // gyro, accel and magneto
-  MX_SPI4_Init();
+  MX_ADC1_Init(); // power measurement
+
+  MX_SPI1_Init(); // gyro, accel
+  MX_SPI4_Init(); // magneto
 
   MX_TIM1_Init(); // just all of them, no issue if they aren't used
-  MX_TIM2_Init();
-  MX_TIM3_Init();
-  MX_TIM4_Init();
-  MX_TIM8_Init();
-  MX_TIM23_Init();
-  MX_TIM24_Init();
+  MX_TIM2_Init(); // servo 0-3
+  MX_TIM3_Init(); // servo 4-7
+  MX_TIM4_Init(); // status LED
+  MX_TIM8_Init(); // dshot
+  MX_TIM23_Init();  // millis timer
+  MX_TIM24_Init();  // micros timer
 
-  MX_UART4_Init();  // same here
-  MX_UART5_Init();
-  MX_UART7_Init();
-  MX_UART8_Init();
-  MX_USART2_UART_Init();
-  MX_USART3_UART_Init();
+  MX_UART8_Init();  // osd
+  MX_USART2_UART_Init();  // crsf
+  MX_USART3_UART_Init();  // gps
   
-  MX_IWDG1_Init();
-  MX_TIM17_Init();
-
-  // either add setup here or in EMERGENCY_MODE_RUN (forward handlers)
+  MX_IWDG1_Init();  // iwdg lol
+  MX_TIM17_Init();  // iwdg disable timer
 
   EMERGENCY_MODE_RUN();
 }
