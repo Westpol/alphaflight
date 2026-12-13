@@ -90,7 +90,7 @@ uint32_t LOG_RUN(const task_info_t* task){
     store_imu();
     store_servo_motor_out();
 
-    if(log_counter >= 100){
+    if(log_counter >= config.gps_log_divider){
         store_gps();
         log_counter = 0;
     }
