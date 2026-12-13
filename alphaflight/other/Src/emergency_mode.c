@@ -64,8 +64,10 @@ void EMERGENCY_MODE_RUN(void){
 
     MAGNETO_INIT(SPI_DEVICE_MAGNETO);
 
+    DSHOT_SET_CONFIG(DSHOT_GET_CONFIG());   // preliminary until .noinit SRAM section gets added (load data from there in an emergency)
     DSHOT_INIT();
 
+    SERVO_SET_CONFIG(SERVO_GET_DEFAULT_CONFIG());   // preliminary until .noinit SRAM section gets added (load data from there in an emergency)
     SERVO_INIT(TIM2, TIM3);
 
     SCHEDULER_REGISTER_TASK(DSHOT_TRANSMIT, HZ_TO_US(1000), false, 0, 0, 20, "DSHOT TX");
