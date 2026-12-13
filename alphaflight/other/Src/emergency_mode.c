@@ -38,6 +38,7 @@ extern DMA_HandleTypeDef hdma_usart2_rx;
 extern DMA_HandleTypeDef hdma_usart2_tx;
 extern DMA_HandleTypeDef hdma_usart3_rx;
 
+__attribute__((section(".noinit"), aligned(32), used)) int test;
 
 static inline uint32_t HZ_TO_US(float hz){
     if (hz <= 0.0f) return 0xFFFFFFFF; // avoid div by zero

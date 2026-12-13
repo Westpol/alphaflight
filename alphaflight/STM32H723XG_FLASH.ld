@@ -211,6 +211,22 @@ SECTIONS
     . = ALIGN(32);
   } >RAM_DMA_MEM_TO_PERI
 
+    /* Emergency flight data - survives system reset */
+  .noinit (NOLOAD) :
+  {
+    . = ALIGN(32);
+    __noinit_start__ = .;
+
+    KEEP(*(.noinit))
+    KEEP(*(.noinit.*))
+
+    . = ALIGN(32);
+    __noinit_end__ = .;
+
+  } >RAM_D2
+
+  ASSERT(SIZEOF(.noinit) <= LENGTH(RAM_D2), "Emergency .noinit section exceeds RAM_D2!")
+
   /* Uninitialized data section */
   .tbss (NOLOAD) : ALIGN(4)
   {
