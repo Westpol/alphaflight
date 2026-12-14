@@ -1,21 +1,8 @@
 #include "emergency_mode.h"
 
-#include "scheduler.h"
-#include "independent_watchdog.h"
-#include "status_led.h"
-#include "servo.h"
-#include "spi.h"
-#include "stm32h7xx_ll_gpio.h"
-#include "lsm6dso.h"
-#include "bmp390.h"
-#include "mmc5983ma.h"
-#include "dshot.h"
-#include "crossfire.h"
-#include "gps.h"
-#include "osd.h"
-#include "power_measurement.h"
-#include "flight_control.h"
-#include "flight_state.h"
+#include "stm32h723xx.h"
+#include "stm32h7xx_hal.h"
+#include <stdint.h>
 
 
 extern ADC_HandleTypeDef hadc1;
@@ -38,19 +25,40 @@ extern DMA_HandleTypeDef hdma_usart2_rx;
 extern DMA_HandleTypeDef hdma_usart2_tx;
 extern DMA_HandleTypeDef hdma_usart3_rx;
 
-__attribute__((section(".noinit"), aligned(32), used)) int test;
+__attribute__((section(".noinit"), aligned(32), used)) EMERGENCY_MODE_NOINIT_DATA emergency_mode_data;
 
-static inline uint32_t HZ_TO_US(float hz){
-    if (hz <= 0.0f) return 0xFFFFFFFF; // avoid div by zero
-    float period = 1.0f / hz * 1e6f;
-    if (period > 0xFFFFFFFF) return 0xFFFFFFFF; // clamp to max uint32
-    return (uint32_t)period;
+
+static inline uint32_t HZ_TO_US(float hz);
+static bool validate_emergency_mode_data(void);
+static uint32_t generate_crc32_hw(uint8_t* buffer_pointer, uint32_t size);
+
+void EMERGENCY_MODE_NORMAL_BOOT_INIT(void){
+    emergency_mode_data.magic = EMERGENCY_MODE_DATA_MAGIC;
+    emergency_mode_data.valid_snapshot = false;
+    emergency_mode_data.crc = 0;
 }
 
+void EMERGENCY_MODE_TAKE_DATA_SNAPSHOT(void){
+    emergency_mode_data.magic = EMERGENCY_MODE_DATA_MAGIC;
+    emergency_mode_data.valid_snapshot = true;
+    emergency_mode_data.servo_config = SERVO_GET_CONFIG();
+    emergency_mode_data.dshot_config = DSHOT_GET_CONFIG();
+    emergency_mode_data.crc = generate_crc32_hw((uint8_t*)&emergency_mode_data, sizeof(emergency_mode_data) - 4);     // minus 4 to not CRC the CRC value
+    SCB_CleanDCache_by_Addr((uint32_t *)&emergency_mode_data, sizeof(emergency_mode_data));
+    __DSB();
+}
 
 void EMERGENCY_MODE_RUN(void){
     IWDG_INIT(IWDG1, TIM17);
     IWDG_DISABLE();
+    if(!validate_emergency_mode_data()){
+        DSHOT_SET_CONFIG(DSHOT_GET_CONFIG());   // emergency init with hardcoded default values
+        SERVO_SET_CONFIG(SERVO_GET_DEFAULT_CONFIG());
+    }
+    else{
+        DSHOT_SET_CONFIG(emergency_mode_data.dshot_config);
+        SERVO_SET_CONFIG(emergency_mode_data.servo_config);
+    }
 
     STATUS_LED_INIT();
 
@@ -65,10 +73,8 @@ void EMERGENCY_MODE_RUN(void){
 
     MAGNETO_INIT(SPI_DEVICE_MAGNETO);
 
-    DSHOT_SET_CONFIG(DSHOT_GET_CONFIG());   // preliminary until .noinit SRAM section gets added (load data from there in an emergency)
     DSHOT_INIT();
 
-    SERVO_SET_CONFIG(SERVO_GET_DEFAULT_CONFIG());   // preliminary until .noinit SRAM section gets added (load data from there in an emergency)
     SERVO_INIT(TIM2, TIM3);
 
     SCHEDULER_REGISTER_TASK(DSHOT_TRANSMIT, HZ_TO_US(1000), false, 0, 0, 20, "DSHOT TX");
@@ -90,4 +96,29 @@ void EMERGENCY_MODE_RUN(void){
     while(1){
         SCHEDULER_LOOP();
     }
+}
+
+static bool validate_emergency_mode_data(void){
+    SCB_InvalidateDCache_by_Addr((uint32_t *)&emergency_mode_data, sizeof(emergency_mode_data));
+    __DSB();
+    if(emergency_mode_data.magic != EMERGENCY_MODE_DATA_MAGIC) return false;
+    if(!emergency_mode_data.valid_snapshot) return false;
+    if(emergency_mode_data.crc != generate_crc32_hw((uint8_t*)&emergency_mode_data, sizeof(emergency_mode_data) - 4)) return false;
+    return true;
+}
+
+static uint32_t generate_crc32_hw(uint8_t* buffer_pointer, uint32_t size){      // buffer pointer MUST BE pointing at first byte of block
+    CRC->CR |= CRC_CR_RESET;    // reset crc engine
+    uint32_t* p = (uint32_t*)buffer_pointer;
+    for(size_t i = 0; i < size / 4; i++){       // sd_usable_block_size_bytes / 4 comes from 4092 byte block size divided by 4 bytes (32 bit words used for CRC engine)
+        CRC->DR = p[i];
+    }
+    return CRC->DR ^0xFFFFFFFF;
+}
+
+static inline uint32_t HZ_TO_US(float hz){
+    if (hz <= 0.0f) return 0xFFFFFFFF; // avoid div by zero
+    float period = 1.0f / hz * 1e6f;
+    if (period > 0xFFFFFFFF) return 0xFFFFFFFF; // clamp to max uint32
+    return (uint32_t)period;
 }

@@ -221,7 +221,7 @@ int main(void)
   PeriphCommonClock_Config();
 
   /* USER CODE BEGIN SysInit */
-
+  EMERGENCY_MODE_NORMAL_BOOT_INIT();
   /* USER CODE END SysInit */
 
   /* Initialize all configured peripherals */
@@ -257,9 +257,11 @@ int main(void)
   
   STATUS_LED_INIT();
 
-  if(CONFIG_STORE_TO_SD_DEFAULTS() != CONFIG_OKAY) Error_Handler();
+  //if(CONFIG_STORE_TO_SD_DEFAULTS() != CONFIG_OKAY) Error_Handler();
 
   if(CONFIG_LOAD_FROM_SD() != CONFIG_OKAY) Error_Handler();   // load complete FC config
+
+  EMERGENCY_MODE_TAKE_DATA_SNAPSHOT();
 
   if(TIMER_INIT(TIM23, TIM24) != TIMER_INIT_OKAY) Error_Handler();  // timer init for MICROS32 and MILLIS32
   
