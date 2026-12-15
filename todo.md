@@ -1,10 +1,7 @@
 # Alphaflight TODO
-# Sammelsurium of firmware plans to implement when the board arrives
 
-- Place DMA buffers (16 KiB RX / 16 KiB TX) in AXI SRAM (D1) and mark non-cacheable via MPU (update linker script & MPU settings)
-- Use IDMA on the SDMMC peripheral and make a 100% register dependent driver (moving away from HAL for efficiency)
+- verify .noinit sram region to save flight critical data that should survive IWDG triggers (return to home point, config, flight mixer)
+- get the fuckig kalman filter working, i wanna stabilize
+- add more in depth logging config
+- get serial parser working to modify config values
 
-## Logging
-
-- Implement tiered logging (master gyro tick + N dividers, batch timestamps, delta/absolute frame IDs)
-- Define compact binary log protocol + PC-side decoder (details in logging.md)
