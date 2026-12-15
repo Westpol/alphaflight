@@ -3,7 +3,6 @@
 #include "main.h"
 #include "stm32h723xx.h"
 #include "stm32h7xx_hal.h"
-#include <stdint.h>
 
 
 extern ADC_HandleTypeDef hadc1;
@@ -51,7 +50,6 @@ void EMERGENCY_MODE_RUN(void){
     IWDG_INIT(IWDG1, TIM17);
     IWDG_DISABLE();
     if(!validate_emergency_mode_data()){
-        return; // REMOVE BEFORE FLIGHT
         DSHOT_SET_CONFIG(DSHOT_GET_CONFIG());   // emergency init with hardcoded default values
         SERVO_SET_CONFIG(SERVO_GET_DEFAULT_CONFIG());
     }

@@ -2,7 +2,6 @@
 #define EMERGENCY_MODE_H
 
 #include "common.h"
-#include <stddef.h>
 
 #include "scheduler.h"
 #include "independent_watchdog.h"
