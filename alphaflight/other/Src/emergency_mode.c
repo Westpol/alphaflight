@@ -34,15 +34,15 @@ static uint32_t generate_crc32_hw(uint8_t* buffer_pointer, uint32_t size);
 
 void EMERGENCY_MODE_NORMAL_BOOT_INIT(void){
     emergency_mode_data.magic = EMERGENCY_MODE_DATA_MAGIC;
-    emergency_mode_data.valid_snapshot = false;
+    emergency_mode_data.valid_snapshot = EMERGENCY_MODE_INVALID_SNAPSHOT;
     emergency_mode_data.crc = 0;
 }
 
 void EMERGENCY_MODE_TAKE_DATA_SNAPSHOT(void){
     emergency_mode_data.magic = EMERGENCY_MODE_DATA_MAGIC;
-    emergency_mode_data.valid_snapshot = true;
     emergency_mode_data.servo_config = SERVO_GET_CONFIG();
     emergency_mode_data.dshot_config = DSHOT_GET_CONFIG();
+    emergency_mode_data.valid_snapshot = EMERGENCY_MODE_VALID_SNAPSHOT;
     emergency_mode_data.crc = generate_crc32_hw((uint8_t*)&emergency_mode_data, offsetof(EMERGENCY_MODE_NOINIT_DATA, crc));     // minus 4 to not CRC the CRC value
 }
 
@@ -50,6 +50,7 @@ void EMERGENCY_MODE_RUN(void){
     IWDG_INIT(IWDG1, TIM17);
     IWDG_DISABLE();
     if(!validate_emergency_mode_data()){
+        return;
         DSHOT_SET_CONFIG(DSHOT_GET_CONFIG());   // emergency init with hardcoded default values
         SERVO_SET_CONFIG(SERVO_GET_DEFAULT_CONFIG());
     }
@@ -98,9 +99,9 @@ void EMERGENCY_MODE_RUN(void){
 
 static bool validate_emergency_mode_data(void){
     if(emergency_mode_data.magic != EMERGENCY_MODE_DATA_MAGIC) return false;
-    if(!emergency_mode_data.valid_snapshot) return false;
+    if(emergency_mode_data.valid_snapshot != EMERGENCY_MODE_VALID_SNAPSHOT) return false;
     uint32_t calculated_crc = generate_crc32_hw((uint8_t*)&emergency_mode_data, offsetof(EMERGENCY_MODE_NOINIT_DATA, crc));
-    //if(emergency_mode_data.crc != calculated_crc) return false;
+    if(emergency_mode_data.crc != calculated_crc) return false;
     return true;
 }
 

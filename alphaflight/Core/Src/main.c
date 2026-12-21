@@ -260,11 +260,11 @@ int main(void)
   if(CONFIG_LOAD_FROM_SD() != CONFIG_OKAY) Error_Handler();   // load complete FC config
 
   EMERGENCY_MODE_TAKE_DATA_SNAPSHOT();
+  //EMERGENCY_MODE_TAKE_DATA_SNAPSHOT();
 
   if(TIMER_INIT(TIM23, TIM24) != TIMER_INIT_OKAY) Error_Handler();  // timer init for MICROS32 and MILLIS32
   
   if(TIMER_START() != TIMER_OKAY) Error_Handler();    // start MICROS32 and MILLIS32 timers
-
 
   SPI_INIT(SPI_DEVICE_IMU, &hspi1, GPIOC, LL_GPIO_PIN_4);   // initialize SPI devices
   SPI_INIT(SPI_DEVICE_BARO, &hspi4, GPIOE, LL_GPIO_PIN_4);
@@ -306,6 +306,7 @@ int main(void)
   STATUS_LED_SET_ALL(20);
 
   IWDG_ENABLE();
+  while(1); // REMOVE BEFORE FLIGHT
 
   /* USER CODE END 2 */
 

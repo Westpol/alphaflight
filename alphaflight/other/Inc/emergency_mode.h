@@ -21,10 +21,12 @@
 #include "flight_state.h"
 
 #define EMERGENCY_MODE_DATA_MAGIC 0x7AC6B92F
+#define EMERGENCY_MODE_VALID_SNAPSHOT 0xF2C92DA4
+#define EMERGENCY_MODE_INVALID_SNAPSHOT 0x0D36D25B
 
 typedef struct{
     uint32_t magic;
-    bool valid_snapshot;
+    uint32_t valid_snapshot;
     servo_config_t servo_config;
     dshot_config_t dshot_config;
     uint32_t crc;
