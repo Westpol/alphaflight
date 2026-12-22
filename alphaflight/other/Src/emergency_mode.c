@@ -50,7 +50,6 @@ void EMERGENCY_MODE_RUN(void){
     IWDG_INIT(IWDG1, TIM17);
     IWDG_DISABLE();
     if(!validate_emergency_mode_data()){
-        return;
         DSHOT_SET_CONFIG(DSHOT_GET_CONFIG());   // emergency init with hardcoded default values
         SERVO_SET_CONFIG(SERVO_GET_DEFAULT_CONFIG());
     }

@@ -250,6 +250,7 @@ int main(void)
   MX_IWDG1_Init();
   MX_TIM17_Init();
   /* USER CODE BEGIN 2 */
+
   IWDG_INIT(IWDG1, TIM17);
   IWDG_DISABLE();
   
@@ -260,7 +261,6 @@ int main(void)
   if(CONFIG_LOAD_FROM_SD() != CONFIG_OKAY) Error_Handler();   // load complete FC config
 
   EMERGENCY_MODE_TAKE_DATA_SNAPSHOT();
-  //EMERGENCY_MODE_TAKE_DATA_SNAPSHOT();
 
   if(TIMER_INIT(TIM23, TIM24) != TIMER_INIT_OKAY) Error_Handler();  // timer init for MICROS32 and MILLIS32
   
@@ -306,7 +306,9 @@ int main(void)
   STATUS_LED_SET_ALL(20);
 
   IWDG_ENABLE();
-  while(1); // REMOVE BEFORE FLIGHT
+
+  
+  SCHEDULER_LOOP();
 
   /* USER CODE END 2 */
 
@@ -314,7 +316,6 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-    SCHEDULER_LOOP();
     
     /*if(latch == 0 && (MILLIS32() - now) > 20000){
       LOG_START();

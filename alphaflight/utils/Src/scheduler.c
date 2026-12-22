@@ -18,44 +18,46 @@ static struct{
 
 #define avgr_delta_filter 10
 void SCHEDULER_LOOP(void){
-
-    // handling throwaway tasks (interrupt based tasks) once per planned task
-    if(throwaway_scheduler.num_registered_tasks > 0){
-        task_t* throwaway_task = &throwaway_scheduler.task[throwaway_scheduler.num_registered_tasks - 1];
-        throwaway_task->func(&throwaway_task->info);
-        throwaway_scheduler.num_registered_tasks--;
-    }
-
-    uint32_t now = MICROS32();
-
-    for(uint8_t i = 0; i < scheduler.num_registered_tasks; i++){
-
-        if((int32_t)(scheduler.task[i].info.next_execution_timestamp - now) <= 0 && scheduler.task[i].info.activated){      // if task is active and overdue
-
-            task_t* task = &scheduler.task[i];      // save extract task from array to own pointer (less confusion)
-
-            uint32_t timestamp_func_start = MICROS32();
-            task->info.running = true;
-            uint32_t delta = task->func(&task->info);       // run task
-            task->info.running = false;
-            // v averaging task execution times v
-            uint32_t exec_time = MICROS32() - timestamp_func_start;
-            task->stat.average_exec_time = (task->stat.average_exec_time * task->stat.filter_value + exec_time) / (task->stat.filter_value + 1);
-            task->stat.total_exec_time += exec_time;
-
-            task->stat.average_delta_time = (task->stat.average_delta_time * (avgr_delta_filter - 1) + (timestamp_func_start - task->stat.last_exec_time + (avgr_delta_filter / 2))) / avgr_delta_filter;
-            task->stat.last_exec_time = timestamp_func_start;
-
-            if(!task->info.dynamic_execution_management){     // task decides next execution time (clamped) or default is being applied
-                task->info.next_execution_timestamp += task->info.call_delta_norm;
-            }
-            else{
-                delta = UTILS_MIN_UI(UTILS_MAX_UI(delta, task->info.call_delta_min), task->info.call_delta_max);      // clamp values to user min / maxes
-                
-                task->info.next_execution_timestamp += delta;
-            }
-        }
+    while(1){
         
+        // handling throwaway tasks (interrupt based tasks) once per planned task
+        if(throwaway_scheduler.num_registered_tasks > 0){
+            task_t* throwaway_task = &throwaway_scheduler.task[throwaway_scheduler.num_registered_tasks - 1];
+            throwaway_task->func(&throwaway_task->info);
+            throwaway_scheduler.num_registered_tasks--;
+        }
+
+        uint32_t now = MICROS32();
+
+        for(uint8_t i = 0; i < scheduler.num_registered_tasks; i++){
+
+            if((int32_t)(scheduler.task[i].info.next_execution_timestamp - now) <= 0 && scheduler.task[i].info.activated){      // if task is active and overdue
+
+                task_t* task = &scheduler.task[i];      // save extract task from array to own pointer (less confusion)
+
+                uint32_t timestamp_func_start = MICROS32();
+                task->info.running = true;
+                uint32_t delta = task->func(&task->info);       // run task
+                task->info.running = false;
+                // v averaging task execution times v
+                uint32_t exec_time = MICROS32() - timestamp_func_start;
+                task->stat.average_exec_time = (task->stat.average_exec_time * task->stat.filter_value + exec_time) / (task->stat.filter_value + 1);
+                task->stat.total_exec_time += exec_time;
+
+                task->stat.average_delta_time = (task->stat.average_delta_time * (avgr_delta_filter - 1) + (timestamp_func_start - task->stat.last_exec_time + (avgr_delta_filter / 2))) / avgr_delta_filter;
+                task->stat.last_exec_time = timestamp_func_start;
+
+                if(!task->info.dynamic_execution_management){     // task decides next execution time (clamped) or default is being applied
+                    task->info.next_execution_timestamp += task->info.call_delta_norm;
+                }
+                else{
+                    delta = UTILS_MIN_UI(UTILS_MAX_UI(delta, task->info.call_delta_min), task->info.call_delta_max);      // clamp values to user min / maxes
+                    
+                    task->info.next_execution_timestamp += delta;
+                }
+            }
+            
+        }
     }
 }
 
