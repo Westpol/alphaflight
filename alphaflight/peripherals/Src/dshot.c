@@ -8,11 +8,13 @@ volatile static uint16_t throttle_data_buffer;
 
 volatile static bool transmitting = false;
 volatile static bool new_data = false;
+static uint16_t transmission_fail_count = 0;
 
 static dshot_config_t config = {0};
 
-DSHOT_RETURN_TYPE dshot_start_transmission(void);
-DSHOT_RETURN_TYPE dshot_set_packet(void);
+static DSHOT_RETURN_TYPE dshot_start_transmission(void);
+static DSHOT_RETURN_TYPE dshot_set_packet(void);
+static DSHOT_RETURN_TYPE dshot_recover_peripherals(void);
 
 DSHOT_RETURN_TYPE DSHOT_INIT(void){
     LL_DMA_EnableIT_TC(DMA1, LL_DMA_STREAM_0);
@@ -27,19 +29,14 @@ uint32_t DSHOT_TRANSMIT(const task_info_t* task){
     return 0;
 }
 
-DSHOT_RETURN_TYPE DSHOT_SET_THROTTLE(uint16_t throttle, bool armed){    // between 0 and 2000
+DSHOT_RETURN_TYPE DSHOT_SET_THROTTLE(uint16_t throttle, bool armed){    // between 0 and 2000, Armed: maps to DShot 48–2047
     if(throttle > 2000) return DSHOT_FAIL;  // discard change if bad data comes in
 
     if(armed){
         #if DSHOT_ENABLE_IDLE_SPINNING
-        throttle = UTILS_MIN_I(config.motor_max, UTILS_MAX_I(throttle, config.motor_idle)) + 47;   // Map throttle 1–2000 to ESC range 48–2047; 0 means idle spinning
+        throttle = UTILS_MIN_I(config.motor_max, UTILS_MAX_I(throttle, config.motor_idle) + 48);   // Map throttle 1–2000 to ESC range 48–2047; 0 means idle spinning
         #else
-        if(throttle != 0){
-            throttle = UTILS_MIN_UI(config.motor_max, UTILS_MAX_UI(throttle, config.motor_idle)) + 47;   // Map throttle 1–2000 to ESC range 48–2047; 0 remains disarmed
-        }
-        else{
-            throttle = 0;   // throttle set to disarmed
-        }
+        throttle = UTILS_MIN_UI(config.motor_max, throttle + 48);   // Map throttle 1–2000 to ESC range 48–2047; 0 remains disarmed
         #endif
     }
     else{
@@ -56,8 +53,18 @@ DSHOT_RETURN_TYPE DSHOT_SET_THROTTLE(uint16_t throttle, bool armed){    // betwe
     return DSHOT_OKAY;
 }
 
-DSHOT_RETURN_TYPE dshot_start_transmission(void){
-    if(transmitting) return DSHOT_FAIL;
+static DSHOT_RETURN_TYPE dshot_start_transmission(void){
+    if(transmission_fail_count < 100){  // let's hope that starting transmission again fixes the problem...
+        if(transmitting){
+            transmission_fail_count++;
+            return DSHOT_FAIL;
+        }
+    }
+    else{
+        dshot_recover_peripherals();
+    }
+
+    transmission_fail_count = 0;
 
     if(new_data){
         dshot_set_packet();    // prepare DMA buffer in case new data came in while transferring DMA
@@ -89,7 +96,7 @@ DSHOT_RETURN_TYPE dshot_start_transmission(void){
 #define DSHOT_TELEMETRY false
 #define DSHOT600_CCR_HIGH 150
 #define DSHOT600_CCR_LOW 75
-DSHOT_RETURN_TYPE dshot_set_packet(void){
+static DSHOT_RETURN_TYPE dshot_set_packet(void){
     uint16_t packet;
 
     packet = throttle_data_buffer << 1 | (DSHOT_TELEMETRY ? 1 : 0);  // "generate" DSHOT packet data
@@ -104,6 +111,39 @@ DSHOT_RETURN_TYPE dshot_set_packet(void){
 
     dma_timings[16] = 0;
     dma_timings[17] = 0;
+    return DSHOT_OKAY;
+}
+
+static DSHOT_RETURN_TYPE dshot_recover_peripherals(void){
+    // Stop timer and DMA requests first.
+    LL_TIM_DisableCounter(TIM1);
+    LL_TIM_DisableDMAReq_UPDATE(TIM1);
+    LL_TIM_CC_DisableChannel(TIM1, LL_TIM_CHANNEL_CH1);
+
+    // Stop DMA.
+    LL_DMA_DisableStream(DMA1, LL_DMA_STREAM_0);
+
+    // Wait for DMA stream to actually disable.
+    uint32_t timeout = 100000U;
+
+    while (LL_DMA_IsEnabledStream(DMA1, LL_DMA_STREAM_0))
+    {
+        if (--timeout == 0U)
+        {
+            return DSHOT_FAIL;
+        }
+    }
+
+    // Clear DMA flags.
+    DMA1->LIFCR = DMA_LIFCR_CTCIF0 |
+                  DMA_LIFCR_CTEIF0 |
+                  DMA_LIFCR_CDMEIF0 |
+                  DMA_LIFCR_CFEIF0;
+
+    // Reset software state.
+    transmitting = false;
+    new_data = true;
+
     return DSHOT_OKAY;
 }
 
@@ -130,7 +170,7 @@ dshot_config_t DSHOT_GET_CONFIG(void){
 
 dshot_config_t DSHOT_GET_DEFAULT_CONFIG(void){
     dshot_config_t temp = {0};
-    temp.motor_idle = 50;
-    temp.motor_max = 2000;
+    temp.motor_idle_offset = 50;
+    temp.motor_max = 2047;
     return temp;
 }

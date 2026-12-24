@@ -9,6 +9,7 @@
 static bool logging = false;
 static bool armed = false;
 static bool arming_failed = false;
+static uint16_t last_throttle = 0;
 
 uint32_t FC_DIRECT_LAW(const task_info_t* task){
     CRSF_CHANNELS_T crsf = CRSF_GET_CHANNELS_DATA();
@@ -32,7 +33,10 @@ uint32_t FC_DIRECT_LAW(const task_info_t* task){
 
     // motor command
     if(armed && !arming_failed){  // Motor armed
-        DSHOT_SET_THROTTLE((crsf.channel_raw[0] - 173), true);
+        if(crsf.channel_raw[0] != last_throttle){
+            DSHOT_SET_THROTTLE((crsf.channel_raw[0] - 173), true);
+            last_throttle = crsf.channel_raw[0];
+        }
     }
     else {  // Motor disarmed
         DSHOT_SET_THROTTLE(0, false);

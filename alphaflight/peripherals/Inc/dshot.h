@@ -14,7 +14,7 @@ typedef enum{
 }DSHOT_RETURN_TYPE;
 
 typedef struct{
-    uint16_t motor_idle;
+    uint16_t motor_idle_offset;
     uint16_t motor_max;
 }dshot_config_t;
 
