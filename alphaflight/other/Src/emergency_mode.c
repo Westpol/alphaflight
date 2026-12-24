@@ -91,8 +91,11 @@ void EMERGENCY_MODE_RUN(void){
     STATUS_LED_SET_R(500);  // show emergency mode
 
     IWDG_ENABLE();
+
+
+    SCHEDULER_LOOP();
+    
     while(1){
-        SCHEDULER_LOOP();
     }
 }
 
