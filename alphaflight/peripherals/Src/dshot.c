@@ -61,7 +61,7 @@ static DSHOT_RETURN_TYPE dshot_start_transmission(void){
         }
     }
     else{
-        dshot_recover_peripherals();
+        if(dshot_recover_peripherals() == DSHOT_FAIL) return DSHOT_FAIL;
     }
 
     transmission_fail_count = 0;
