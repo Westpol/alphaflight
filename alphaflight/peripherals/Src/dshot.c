@@ -43,13 +43,17 @@ DSHOT_RETURN_TYPE DSHOT_SET_THROTTLE(uint16_t throttle, bool armed){    // betwe
         throttle = 0;   // throttle set to disarmed
     }
 
-    if(!transmitting){
-        throttle_data_buffer = throttle;
-        dshot_set_packet();
-        return DSHOT_OKAY;
-    }
-    new_data = true;
     throttle_data_buffer = throttle;
+
+    __disable_irq();
+    if(!transmitting){
+        dshot_set_packet();
+    }
+    else{
+        new_data = true;
+    }
+    __enable_irq();
+    
     return DSHOT_OKAY;
 }
 
