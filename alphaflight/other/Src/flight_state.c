@@ -24,6 +24,10 @@ void FLIGHT_STATE_CHECK_RESET_FLAGS(void){
     boot_iwdg_reset_flag = (reset_flags & RCC_RSR_IWDG1RSTF) != 0;
 }
 
+void FLIGHT_STATE_SET_MODE(CONTROL_MODE mode){
+    flight_state.control_mode = mode;
+}
+
 const uint8_t* FLIGHT_STATE_GET_MODE_NAME(void){
     return mode_names[flight_state.control_mode];
 }
@@ -38,4 +42,8 @@ FLIGHT_STATE_RETURN_TYPE FLIGHT_STATE_SET_GPS_HOME(void){
     EMERGENCY_MODE_SET_GPS_HOME(gps);
 
     return FLIGHT_STATE_OKAY;
+}
+
+FLIGHT_STATE_GPS_HOME_POINT FLIGHT_STATE_GET_GPS_HOME(void){
+    return gps_home_point;
 }

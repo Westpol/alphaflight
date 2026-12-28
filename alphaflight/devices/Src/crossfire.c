@@ -168,7 +168,7 @@ uint32_t CRSF_TELEMETRY(const task_info_t* task){
     } else if((counter & 0x03) == 2){
         CRSF_SEND_TELEMETRY(0x02);
     } else if((counter & 0x03) == 3){
-        //CRSF_SEND_TELEMETRY(0x1E);
+        CRSF_SEND_TELEMETRY(0x23);
     }
     counter++;
     return 0;
@@ -340,16 +340,15 @@ static void CRSF_SEND_TELEMETRY(uint8_t telemetry_type){
         }
 
         case 0x23: {		// GPS home
-            #define payload_length_gps_simple 11
-            GPS_PROCESSED_T gps_data = GPS_GET_DATA();
+            #define payload_length_gps_simple_rth 11
+            FLIGHT_STATE_GPS_HOME_POINT gps_home = FLIGHT_STATE_GET_GPS_HOME();
+            if(!gps_home.home_point_set) break;
+            GPS_PROCESSED_T gps_data = gps_home.gps_home_point;
 
             int32_t latitude = gps_data.pos.lat;       // degree / 10`000`000
             int32_t longitude = gps_data.pos.lon;      // degree / 10`000`000
-            uint16_t groundspeed = (uint16_t)(gps_data.movement.gspeed * 0.000036f);   // km/h / 100
-            uint16_t heading = (uint16_t)(gps_data.movement.course_over_ground / 1000.0f);       // degree / 100
             uint16_t altitude = (uint16_t)((gps_data.movement.heightMSL / 1000) + 1000);      // meter - 1000m offset
-            uint8_t satellites = gps_data.status.num_sv;     // # of sats in view
-            uint8_t payload_data[payload_length_gps_simple] = {0};
+            uint8_t payload_data[payload_length_gps_simple_rth] = {0};
 
             payload_data[0] = telemetry_type;
 
@@ -366,14 +365,14 @@ static void CRSF_SEND_TELEMETRY(uint8_t telemetry_type){
             payload_data[9] = (altitude >> 8) & 0xFF;
             payload_data[10] = altitude & 0xFF;
 
-            uint8_t crc = crc8(payload_data, payload_length_gps_simple);
+            uint8_t crc = crc8(payload_data, payload_length_gps_simple_rth);
 
             telemetry_data[0] = FC_BROADCAST_BYTE;
-            telemetry_data[1] = payload_length_gps_simple + 1;		// payload with telemetry type included length byte with CRC bit added
+            telemetry_data[1] = payload_length_gps_simple_rth + 1;		// payload with telemetry type included length byte with CRC bit added
 
-            memcpy(&telemetry_data[2], payload_data, payload_length_gps_simple);
-            telemetry_data[payload_length_gps_simple + 2] = crc;
-            HAL_UART_Transmit_DMA(crsf_uart, telemetry_data, payload_length_gps_simple + 3);
+            memcpy(&telemetry_data[2], payload_data, payload_length_gps_simple_rth);
+            telemetry_data[payload_length_gps_simple_rth + 2] = crc;
+            HAL_UART_Transmit_DMA(crsf_uart, telemetry_data, payload_length_gps_simple_rth + 3);
         break;
         }
 

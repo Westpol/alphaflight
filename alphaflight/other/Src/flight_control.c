@@ -6,6 +6,7 @@
 #include "logger.h"
 #include "mixer.h"
 #include "gps.h"
+#include "flight_state.h"
 
 static bool logging = false;
 static bool armed = false;
@@ -19,7 +20,13 @@ uint32_t FC_DIRECT_LAW(const task_info_t* task){
     if(crsf.channel[4] > 1800){
         if(!armed){
             if(!armed && !arming_failed && crsf.channel_raw[0] - 173 == 0){
-                armed = true;
+                if(FLIGHT_STATE_SET_GPS_HOME() != FLIGHT_STATE_OKAY){
+                    arming_failed = true;
+                }
+                else{
+                    armed = true;
+                    FLIGHT_STATE_SET_MODE(FLIGHT_STATE_CONTROL_MODE_DIRECT_LAW);
+                }
             }
             else {
                 arming_failed = true;
@@ -30,6 +37,7 @@ uint32_t FC_DIRECT_LAW(const task_info_t* task){
     if(crsf.channel[4] < 1800){
         arming_failed = false;
         armed = false;
+        FLIGHT_STATE_SET_MODE(FLIGHT_STATE_CONTROL_MODE_DISARMED);
     }
 
     // motor command
