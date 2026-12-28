@@ -1,10 +1,15 @@
 #include "flight_state.h"
+#include "emergency_mode.h"
 #include "stm32h723xx.h"
 
+#define minimum_gps_sats 8
 
 static bool boot_iwdg_reset_flag = false;
-
 static uint32_t reset_flags = 0;
+static FLIGHT_STATE flight_state = {0};
+static FLIGHT_STATE_GPS_HOME_POINT gps_home_point = {0};
+
+static const uint8_t* mode_names[] = {(const uint8_t*)"Disarmed", (const uint8_t*)"Direct", (const uint8_t*)"FBW", (const uint8_t*)"AP", (const uint8_t*)"Emergency"};
 
 bool FLIGHT_STATE_GET_BOOT_IWDG_RESET_FLAG(void){
     return boot_iwdg_reset_flag;
@@ -17,4 +22,20 @@ void FLIGHT_STATE_CHECK_RESET_FLAGS(void){
 
     // get important flags
     boot_iwdg_reset_flag = (reset_flags & RCC_RSR_IWDG1RSTF) != 0;
+}
+
+const uint8_t* FLIGHT_STATE_GET_MODE_NAME(void){
+    return mode_names[flight_state.control_mode];
+}
+
+FLIGHT_STATE_RETURN_TYPE FLIGHT_STATE_SET_GPS_HOME(void){
+    GPS_PROCESSED_T gps = GPS_GET_DATA();
+    if(gps.status.num_sv < minimum_gps_sats) return FLIGHT_STATE_FAIL;
+
+    gps_home_point.gps_home_point = gps;
+    gps_home_point.home_point_set = 1;
+
+    EMERGENCY_MODE_SET_GPS_HOME(gps);
+
+    return FLIGHT_STATE_OKAY;
 }

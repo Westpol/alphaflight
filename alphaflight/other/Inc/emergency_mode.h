@@ -29,12 +29,14 @@ typedef struct{
     uint32_t valid_snapshot;
     servo_config_t servo_config;
     dshot_config_t dshot_config;
+    FLIGHT_STATE_GPS_HOME_POINT gps_home_point;
     uint32_t crc;
 } EMERGENCY_MODE_NOINIT_DATA;
 _Static_assert(sizeof(EMERGENCY_MODE_NOINIT_DATA) % 4 == 0, "Structure size must be divisible by 4");
 
 void EMERGENCY_MODE_NORMAL_BOOT_INIT(void);
 void EMERGENCY_MODE_TAKE_DATA_SNAPSHOT(void);
+void EMERGENCY_MODE_SET_GPS_HOME(GPS_PROCESSED_T);
 void EMERGENCY_MODE_RUN(void);
 
 #endif

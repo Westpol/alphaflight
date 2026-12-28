@@ -29,6 +29,7 @@ __attribute__((section(".noinit"), aligned(32), used)) EMERGENCY_MODE_NOINIT_DAT
 
 
 static inline uint32_t HZ_TO_US(float hz);
+static void update_emergency_mode_crc(void);
 static bool validate_emergency_mode_data(void);
 static uint32_t generate_crc32_hw(uint8_t* buffer_pointer, uint32_t size);
 
@@ -95,8 +96,17 @@ void EMERGENCY_MODE_RUN(void){
 
     SCHEDULER_LOOP();
     
-    while(1){
-    }
+    while(1){}
+}
+
+void EMERGENCY_MODE_SET_GPS_HOME(GPS_PROCESSED_T gps){
+    emergency_mode_data.gps_home_point.gps_home_point = gps;
+    emergency_mode_data.gps_home_point.home_point_set = 1;
+    update_emergency_mode_crc();
+}
+
+static void update_emergency_mode_crc(void){
+    emergency_mode_data.crc = generate_crc32_hw((uint8_t*)&emergency_mode_data, offsetof(EMERGENCY_MODE_NOINIT_DATA, crc));     // minus 4 to not CRC the CRC value
 }
 
 static bool validate_emergency_mode_data(void){

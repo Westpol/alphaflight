@@ -1,15 +1,15 @@
-
-
 #ifndef FLIGHT_STATE_H
 #define FLIGHT_STATE_H
 
-#include <stdint.h>
 #include "common.h"
+#include "gps.h"
 
 typedef enum{
-    CONTROL_MODE_DIRECT_LAW = 0,
+    CONTROL_MODE_DISARMED = 0,
+    CONTROL_MODE_DIRECT_LAW,
     CONTROL_MODE_FLY_BY_WIRE,
-    CONTROL_MODE_AUTOPILOT
+    CONTROL_MODE_AUTOPILOT,
+    CONTROL_MODE_EMERGENCY_MODE
 } CONTROL_MODE;
 
 typedef enum{
@@ -47,7 +47,20 @@ typedef struct{
     uint32_t flight_flags;
 } FLIGHT_STATE;
 
+typedef enum{
+    FLIGHT_STATE_OKAY,
+    FLIGHT_STATE_FAIL
+} FLIGHT_STATE_RETURN_TYPE;
+
+typedef struct{
+    GPS_PROCESSED_T gps_home_point;
+    uint32_t home_point_set;
+} FLIGHT_STATE_GPS_HOME_POINT;
+
 bool FLIGHT_STATE_GET_BOOT_IWDG_RESET_FLAG(void);
 void FLIGHT_STATE_CHECK_RESET_FLAGS(void);
+
+const uint8_t* FLIGHT_STATE_GET_MODE_NAME(void);
+FLIGHT_STATE_RETURN_TYPE FLIGHT_STATE_SET_GPS_HOME(void);
 
 #endif

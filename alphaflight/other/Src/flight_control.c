@@ -5,6 +5,7 @@
 #include "status_led.h"
 #include "logger.h"
 #include "mixer.h"
+#include "gps.h"
 
 static bool logging = false;
 static bool armed = false;

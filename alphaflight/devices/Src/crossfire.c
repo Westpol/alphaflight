@@ -9,6 +9,7 @@
 #include "bmp390.h"
 #include "gps.h"
 #include "power_measurement.h"
+#include "flight_state.h"
 
 static UART_HandleTypeDef* crsf_uart;
 
@@ -268,7 +269,7 @@ static void CRSF_SEND_TELEMETRY(uint8_t telemetry_type){
         }*/
 
         case 0x21: {		// flight state
-            const uint8_t message[] = "normal operation";
+            const uint8_t* message = FLIGHT_STATE_GET_MODE_NAME();
             uint8_t length_counter = 0;
             while(*(message + length_counter) != '\0'){
                 length_counter ++;
@@ -326,6 +327,44 @@ static void CRSF_SEND_TELEMETRY(uint8_t telemetry_type){
             payload_data[14] = altitude & 0xFF;
 
             payload_data[15] = satellites;
+
+            uint8_t crc = crc8(payload_data, payload_length_gps_simple);
+
+            telemetry_data[0] = FC_BROADCAST_BYTE;
+            telemetry_data[1] = payload_length_gps_simple + 1;		// payload with telemetry type included length byte with CRC bit added
+
+            memcpy(&telemetry_data[2], payload_data, payload_length_gps_simple);
+            telemetry_data[payload_length_gps_simple + 2] = crc;
+            HAL_UART_Transmit_DMA(crsf_uart, telemetry_data, payload_length_gps_simple + 3);
+        break;
+        }
+
+        case 0x23: {		// GPS home
+            #define payload_length_gps_simple 11
+            GPS_PROCESSED_T gps_data = GPS_GET_DATA();
+
+            int32_t latitude = gps_data.pos.lat;       // degree / 10`000`000
+            int32_t longitude = gps_data.pos.lon;      // degree / 10`000`000
+            uint16_t groundspeed = (uint16_t)(gps_data.movement.gspeed * 0.000036f);   // km/h / 100
+            uint16_t heading = (uint16_t)(gps_data.movement.course_over_ground / 1000.0f);       // degree / 100
+            uint16_t altitude = (uint16_t)((gps_data.movement.heightMSL / 1000) + 1000);      // meter - 1000m offset
+            uint8_t satellites = gps_data.status.num_sv;     // # of sats in view
+            uint8_t payload_data[payload_length_gps_simple] = {0};
+
+            payload_data[0] = telemetry_type;
+
+            payload_data[1] = (latitude >> 24) & 0xFF;
+            payload_data[2] = (latitude >> 16) & 0xFF;
+            payload_data[3] = (latitude >> 8) & 0xFF;
+            payload_data[4] = latitude & 0xFF;
+
+            payload_data[5] = (longitude >> 24) & 0xFF;
+            payload_data[6] = (longitude >> 16) & 0xFF;
+            payload_data[7] = (longitude >> 8) & 0xFF;
+            payload_data[8] = longitude & 0xFF;
+
+            payload_data[9] = (altitude >> 8) & 0xFF;
+            payload_data[10] = altitude & 0xFF;
 
             uint8_t crc = crc8(payload_data, payload_length_gps_simple);
 
