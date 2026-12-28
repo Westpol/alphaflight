@@ -1,9 +1,14 @@
 #include "osd.h"
+
 #include "gps.h"
+#include "flight_state.h"
 #include "bmp390.h"
 #include "power_measurement.h"
 #include "crossfire.h"
+
+#include <stdint.h>
 #include <string.h>
+#include <math.h>
 
 __attribute__((section(".dma_rx"))) static uint8_t osd_dma_buffer[OSD_DMA_BUFFER_SIZE] = {0};
 __attribute__((section(".dma_tx"))) static uint8_t osd_response_dma_buffer[64] = {0};
@@ -13,8 +18,12 @@ static UART_HandleTypeDef* osd_uart;
 static volatile int16_t message_pending = -1;
 static volatile uint8_t parser_pos = 0;
 
+static uint8_t last_msp_comp_gps_heartbeat = 0;
+
 
 OSD_RETURN_TYPE msp_response_packer(const uint8_t* payload, uint8_t type, uint8_t payload_len);
+static int16_t calculate_distance(int32_t lon1, int32_t lat1, int32_t lon2, int32_t lat2);
+static int16_t calculate_direction(int32_t lon1, int32_t lat1, int32_t lon2, int32_t lat2);
 
 OSD_RETURN_TYPE OSD_INIT(UART_HandleTypeDef* uart){
     if(uart == NULL) return OSD_FAIL;
@@ -103,7 +112,18 @@ uint32_t OSD_MSP_RESPONSE(const task_info_t* task){
     break;
 
     case MSP_COMP_GPS:  // implement
+        last_msp_comp_gps_heartbeat = !last_msp_comp_gps_heartbeat;
+        struct msp_comp_gps_t msp_rth_data = {0};
+        GPS_PROCESSED_T gps = GPS_GET_DATA();
+        FLIGHT_STATE_GPS_HOME_POINT gps_home = FLIGHT_STATE_GET_GPS_HOME();
 
+        if(!gps_home.home_point_set) break;
+
+        msp_rth_data.heartbeat = last_msp_comp_gps_heartbeat;
+        msp_rth_data.distanceToHome = calculate_distance(gps.pos.lon, gps.pos.lat, gps_home.gps_home_point.pos.lon, gps_home.gps_home_point.pos.lat);
+        msp_rth_data.directionToHome = calculate_direction(gps.pos.lon, gps.pos.lat, gps_home.gps_home_point.pos.lon, gps_home.gps_home_point.pos.lat);
+
+        msp_response_packer((uint8_t*)&msp_rth_data, MSP_COMP_GPS, sizeof(msp_rth_data));
     break;
 
     case MSP_BOXIDS:
@@ -164,4 +184,36 @@ OSD_RETURN_TYPE msp_response_packer(const uint8_t* payload, uint8_t type, uint8_
 
 UART_HandleTypeDef* OSD_GET_UART(void){
     return osd_uart;
+}
+
+static int16_t calculate_distance(int32_t lon1, int32_t lat1, int32_t lon2, int32_t lat2){
+    int32_t dLon = lon2 - lon1;
+    int32_t dLat = lat2 - lat1;
+
+    float latRad = lat1 * 1.0e-7f * (float)(M_PI / 180.0);
+
+    float north = dLat * 0.011132f;
+    float east  = dLon * 0.011132f * cosf(latRad);
+
+    return (int16_t)sqrtf(north * north + east * east);
+}
+
+static int16_t calculate_direction(int32_t lon1, int32_t lat1, int32_t lon2, int32_t lat2){
+    float lat1Rad = lat1 * 1.0e-7f * (float)(M_PI / 180.0);
+    float lat2Rad = lat2 * 1.0e-7f * (float)(M_PI / 180.0);
+
+    float dLon = (lon2 - lon1) * 1.0e-7f * (float)(M_PI / 180.0);
+
+    float y = sinf(dLon) * cosf(lat2Rad);
+
+    float x = cosf(lat1Rad) * sinf(lat2Rad)
+            - sinf(lat1Rad) * cosf(lat2Rad) * cosf(dLon);
+
+    float bearing = atan2f(y, x) * (180.0f / (float)M_PI);
+
+    // Normalize to 0...359 degrees
+    if (bearing < 0.0f)
+        bearing += 360.0f;
+
+    return (int16_t)bearing;
 }
