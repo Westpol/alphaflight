@@ -316,39 +316,9 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-    
-    /*if(latch == 0 && (MILLIS32() - now) > 20000){
-      LOG_START();
-      now = MILLIS32();
-      latch = 1;
-      STATUS_LED_SET_ALL(999);
-    }
-    
-    if(latch == 1 && (MILLIS32() - now) > 20000){
-      LOG_END();
-      latch = 2;
-      STATUS_LED_SET_ALL(20);
-    }*/
-
-
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-    /*
-    Debug pin on S1:
-    volatile static bool debug = false;
-
-    GPIOA->MODER &= ~(uint32_t)0x03;
-    GPIOA->MODER |= (uint32_t)0x01;
-
-    if(debug){
-        GPIOA->BSRR = 0x01;
-    }
-    else{
-        GPIOA->BSRR = 0x01 << 16;
-    }
-    debug = !debug;
-    */
   }
   /* USER CODE END 3 */
 }
