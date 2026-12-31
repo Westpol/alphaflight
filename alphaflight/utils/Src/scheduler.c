@@ -6,6 +6,26 @@
 #define num_throwaway_tasks 50
 #define min_call_delta 100      // in us
 
+struct task_stat_t{
+    uint32_t average_exec_time;     // time a process takes in us
+    uint32_t average_delta_time;
+    uint32_t last_exec_time;
+    uint32_t max_exec_time;     // max time a process takes in us (gets cleared every n seconds by special function)
+    uint32_t total_exec_time;       // all execution deltas added together
+    uint32_t run_count;     // gets increased every time task gets executed
+    uint32_t deadline_miss_count;       // misses execution time by more than 10 us
+    uint32_t max_lateness;      // absolute maximum overdue time
+    uint32_t overrun_count;     // how often a task violates their max and min deltas
+    uint8_t cpu_percent;
+    uint32_t filter_value;      // averaging filter value [calculated: ((base delta value) * filter_value + new delta value) / filter_value + 1]
+};
+
+typedef struct{
+    struct task_stat_t stat;
+    task_info_t info;
+    task_func_t func;
+} task_t;
+
 static struct{
     task_t task[num_tasks];
     uint32_t num_registered_tasks;
@@ -26,7 +46,8 @@ void SCHEDULER_LOOP(void){
             task_t throwaway_task = throwaway_scheduler.task[throwaway_scheduler.num_registered_tasks - 1];
             throwaway_scheduler.num_registered_tasks--;
             __enable_irq();
-            throwaway_task.func(&throwaway_task.info);
+
+            throwaway_task.func(&throwaway_task.info);  // run task
         }
 
         uint32_t now = MICROS32();
@@ -63,13 +84,8 @@ void SCHEDULER_LOOP(void){
     }
 }
 
-const task_stat_t* SCHEDULER_GET_TASK_STAT_BY_INDEX(uint32_t index){
-    if(index > scheduler.num_registered_tasks) return 0;
-    return &scheduler.task[index].stat;
-}
-
 int32_t SCHEDULER_DISABLE_TASK_BY_INDEX(uint32_t index){
-    if(index > scheduler.num_registered_tasks) return -1;
+    if(index >= scheduler.num_registered_tasks) return -1;
     if(!scheduler.task[index].info.activated){
         return 1;
     }
@@ -78,7 +94,7 @@ int32_t SCHEDULER_DISABLE_TASK_BY_INDEX(uint32_t index){
 }
 
 int32_t SCHEDULER_ENABLE_TASK_BY_INDEX(uint32_t index){
-    if(index > scheduler.num_registered_tasks) return -1;
+    if(index >= scheduler.num_registered_tasks) return -1;
     if(scheduler.task[index].info.activated){
         return 1;
     }
@@ -114,9 +130,9 @@ int32_t SCHEDULER_REGISTER_THROWAWAY_TASK(task_func_t func, uint32_t max_executi
     return task_num;
 }
 
-uint32_t SCHEDULER_PRINT_TASK_PAGE(const task_info_t* task){
-    if(MICROS32() == 0) return 0; // avoid division by zero
-    USB_PRINTLN_BLOCKING("\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n");   // a few newlines
+void SCHEDULER_PRINT_TASK_PAGE_SINGLE(void){
+    if(MICROS32() == 0) return; // avoid division by zero
+    //USB_PRINTLN_BLOCKING("\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n");   // a few newlines
     USB_PRINTLN_BLOCKING("%-16s | %-15s | %-14s | %-10s |",
                      "Task Name",
                      "Next Execution",
@@ -128,7 +144,6 @@ uint32_t SCHEDULER_PRINT_TASK_PAGE(const task_info_t* task){
 
     for(uint32_t i = 0; i < scheduler.num_registered_tasks; i++){
         //if(!scheduler.task[i].info.activated) continue;
-        if(task->task_index == i) continue;
         task_t task = scheduler.task[i];
         float cpu_usage = (float)task.stat.total_exec_time / MICROS32();
         cpu_usage_total += cpu_usage;
@@ -145,12 +160,10 @@ uint32_t SCHEDULER_PRINT_TASK_PAGE(const task_info_t* task){
                     "",
                     "",
                     cpu_usage_total * 100.0f);   // print header
-    return 0;
 }
 
-void SCHEDULER_PRINT_TASK_PAGE_SINGLE(void){
+void SCHEDULER_PRINT_THROWAWAY_TASK_PAGE_SINGLE(void){
     if(MICROS32() == 0) return; // avoid division by zero
-    //USB_PRINTLN_BLOCKING("\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n");   // a few newlines
     USB_PRINTLN_BLOCKING("%-16s | %-15s | %-14s | %-10s |",
                      "Task Name",
                      "Next Execution",
@@ -160,9 +173,9 @@ void SCHEDULER_PRINT_TASK_PAGE_SINGLE(void){
     USB_PRINTLN_BLOCKING("------------------------------------------------------------------");  // header seperator
     float cpu_usage_total = 0;
 
-    for(uint32_t i = 0; i < scheduler.num_registered_tasks; i++){
+    for(uint32_t i = 0; i < throwaway_scheduler.num_registered_tasks; i++){
         //if(!scheduler.task[i].info.activated) continue;
-        task_t task = scheduler.task[i];
+        task_t task = throwaway_scheduler.task[i];
         float cpu_usage = (float)task.stat.total_exec_time / MICROS32();
         cpu_usage_total += cpu_usage;
         USB_PRINTLN_BLOCKING("%-16s | %12lu us | %11d us | %8.2f %% |",

@@ -40,7 +40,6 @@ void USB_PRINTLN(const char *format, ...){
 
 uint32_t USB_STATUS(const task_info_t *task){
     if(!connection_detected) return 0;
-    //const task_stat_t* stat = SCHEDULER_GET_TASK_STAT_BY_INDEX(0);
     //USB_PRINTLN("%luus TEST | task: %s, task time: %d", MICROS32(), task->task_name,stat->average_exec_time);
     //USB_PRINTLN("Data Length: %d", LL_DMA_GetDataLength(DMA2, LL_DMA_STREAM_0));
     IMU_T imu = IMU_GET_RAW_DATA();
