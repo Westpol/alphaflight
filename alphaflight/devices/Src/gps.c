@@ -1,5 +1,6 @@
 #include "gps.h"
 
+#include <stdint.h>
 #include <string.h>
 #include <time.h>
 
@@ -7,14 +8,15 @@
 #include "timer.h"
 #include "usb.h"
 
+#define DMA_IDX(i) ((i) & (DMA_BUFFER_SIZE - 1))
+
 static UART_HandleTypeDef* gps_uart;
 
 static volatile struct{
-    uint16_t write_point;
-    uint16_t read_point;
+    uint16_t head;
+    uint16_t tail;
 } gps_parser = {0};
 
-static bool new_uart_data_arrived = false;
 //mktime(struct tm *_timeptr)
 typedef struct __attribute__((packed)){
     uint32_t iTOW;
@@ -63,16 +65,16 @@ static struct __attribute__((packed)){
     uint8_t checksum_b;
 } gps_nav_pvt;
 
-#define DMA_BUFFER_SIZE STM32_WORD_SIZE * 16
+#define DMA_BUFFER_SIZE 512
 __attribute__((section(".dma_rx"))) static uint8_t gps_dma_buffer[DMA_BUFFER_SIZE] = {0};
 
 static GPS_PROCESSED_T gps_processed = {0};
 
-static bool validate_ubx_crc(uint8_t* buffer, uint16_t len, uint8_t checksum_a, uint8_t checksum_b){
+static bool validate_ubx_crc(uint16_t buffer_index_start, uint16_t len, uint8_t checksum_a, uint8_t checksum_b){
     uint8_t ck_a = 0, ck_b = 0;
 
-    for(uint8_t i = 0; i < len; i++){
-        ck_a = ck_a + buffer[i];
+    for(uint16_t i = 0; i < len; i++){
+        ck_a = ck_a + gps_dma_buffer[DMA_IDX(i + buffer_index_start)];
         ck_b = ck_b + ck_a;
     }
 
@@ -144,53 +146,69 @@ GPS_RETURN_TYPE GPS_INIT(UART_HandleTypeDef* uart){   // Assumes UART already in
 
 
 uint32_t GPS_PARSE_DMA(const task_info_t* task){
-    new_uart_data_arrived = false;
+    uint16_t tail = gps_parser.tail;
+    uint16_t head = gps_parser.head;
+    uint16_t available = (head - tail) & (DMA_BUFFER_SIZE - 1);
+    uint16_t counter = 0;   // to prevent lockups
 
-    uint16_t read_so_far = gps_parser.read_point;
-    uint16_t write_so_far = gps_parser.write_point;
-    if(read_so_far < write_so_far){ // no buffer wrap
-        if (write_so_far >= 6) {
-            for(uint16_t i = read_so_far; i < write_so_far - 5; i++){   // search new data for header
-                if(0xb5 == gps_dma_buffer[i] && 0x62 == gps_dma_buffer[i + 1]){ // check for header
-                    uint8_t class = gps_dma_buffer[i + 2];
-                    uint8_t id = gps_dma_buffer[i + 3];
-                    if(class == 0x01 && id == 0x07){    // nav pvt
-                        uint16_t len = ((uint16_t)gps_dma_buffer[i + 5] << 8) | gps_dma_buffer[i + 4];
-                        if(i + len + 8 > write_so_far) return 1;    // not all of the packet there yet, try again later
+    while(available >= 6 && counter < DMA_BUFFER_SIZE){
 
-                        if(len != sizeof(gps_nav_pvt_t)) continue;  // lengths don't match, start parsing from new position
-                        // crc doesn't match, start parsing from new position
-                        if(!validate_ubx_crc(&gps_dma_buffer[i + 2], len + 4, gps_dma_buffer[i + len + 6], gps_dma_buffer[i + len + 7])) continue;
+        if(0xB5 == gps_dma_buffer[DMA_IDX(tail)] && 0x62 == gps_dma_buffer[DMA_IDX(tail + 1)]){   // check for header, if not correct move forward one
+            uint8_t class = gps_dma_buffer[DMA_IDX(tail + 2)];
+            uint8_t id = gps_dma_buffer[DMA_IDX(tail + 3)];
+            if(class == 0x01 && id == 0x07){ // nav pvt
+                uint16_t payload_len = ((uint16_t) gps_dma_buffer[DMA_IDX(tail + 5)] << 8) | gps_dma_buffer[DMA_IDX(tail + 4)];
+                uint16_t packet_len = payload_len + 8;
 
-                        memcpy(&gps_nav_pvt, &gps_dma_buffer[i], sizeof(gps_nav_pvt_t));
+                if(payload_len != sizeof(gps_nav_pvt_t)) goto continue_parsing; // continue parsing, length doesn't macht, so something is fucked :)
 
-                        gps_parser.read_point = i + len + 8;
-                        gps_convert_data();
-                        goto found_packet;
-                    }
-                    else if(class == 0x01 && id == 0x12){   // velned
-                        uint16_t len = ((uint16_t)gps_dma_buffer[i + 5] << 8) | gps_dma_buffer[i + 4];
-                        if(i + len + 8 > write_so_far) return 1;    // not all of the packet there yet, try again later
-                        gps_parser.read_point = i + len + 8;
-                        goto found_packet;
-                    }
+                if(packet_len > available){    // return if not enough bytes available yet
+                    gps_parser.tail = tail; // save current tail
+                    return 0;
                 }
+                if(!validate_ubx_crc(DMA_IDX(tail + 2), payload_len + 4, gps_dma_buffer[DMA_IDX(tail + payload_len + 6)], gps_dma_buffer[DMA_IDX(tail + payload_len + 7)])) goto continue_parsing;
+                uint8_t *dst = (uint8_t*)&gps_nav_pvt;
+                for(uint16_t i = 0; i < sizeof(gps_nav_pvt); i++){
+                    dst[i] = gps_dma_buffer[DMA_IDX(tail + i)];
+                }
+                tail = DMA_IDX(tail + packet_len);
+                available -= packet_len;
+                gps_parser.tail = tail;
+                gps_convert_data();
+                continue;
+            }
+            else if(class == 0x01 && id == 0x12){   // velned, discard for now
+                uint16_t payload_len = ((uint16_t) gps_dma_buffer[DMA_IDX(tail + 5)] << 8) | gps_dma_buffer[DMA_IDX(tail + 4)];
+                uint16_t packet_len = payload_len + 8;
+
+                if (payload_len != 36) goto continue_parsing;
+
+                if(packet_len > available){    // return if not enough bytes available yet
+                    gps_parser.tail = tail; // save current tail
+                    return 0;
+                }
+
+                if(!validate_ubx_crc(DMA_IDX(tail + 2), payload_len + 4, gps_dma_buffer[DMA_IDX(tail + payload_len + 6)], gps_dma_buffer[DMA_IDX(tail + payload_len + 7)])) goto continue_parsing;
+
+                tail = DMA_IDX(tail + packet_len);
+                available -= packet_len;
+                gps_parser.tail = tail;
+                continue;
             }
         }
-        gps_parser.read_point = UTILS_MAX_I((int32_t)(write_so_far) - 7, 0);
-    }
-    else{
-        gps_parser.read_point = write_so_far;   // skip wrapped around package
-    }
 
-    found_packet:
-        return 0;
+        continue_parsing:
+            tail = (tail + 1) & (DMA_BUFFER_SIZE - 1);
+            available--;
+            counter++;
+    }
+    gps_parser.tail = tail;
+    return 0;
 }
 
 
 GPS_RETURN_TYPE GPS_UART_IDLE_CALLBACK(){
-    new_uart_data_arrived = true;
-    gps_parser.write_point = DMA_BUFFER_SIZE - __HAL_DMA_GET_COUNTER(gps_uart->hdmarx);
+    gps_parser.head = DMA_BUFFER_SIZE - __HAL_DMA_GET_COUNTER(gps_uart->hdmarx);
     SCHEDULER_REGISTER_THROWAWAY_TASK(GPS_PARSE_DMA, 50, "GPS Parsing");
     return GPS_CALLBACK_OKAY;
 }
