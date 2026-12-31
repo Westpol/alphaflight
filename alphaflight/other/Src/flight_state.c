@@ -24,6 +24,14 @@ void FLIGHT_STATE_CHECK_RESET_FLAGS(void){
     boot_iwdg_reset_flag = (reset_flags & RCC_RSR_IWDG1RSTF) != 0;
 }
 
+void FLIGHT_STATE_SET_BOOT_FLAG(uint8_t flag_offset){
+    flight_state.boot_flags |= ((uint32_t)1 << flag_offset);
+}
+
+void FLIGHT_STATE_RESET_BOOT_FLAG(uint8_t flag_offset){
+    flight_state.boot_flags &= ~((uint32_t)1 << flag_offset);
+}
+
 void FLIGHT_STATE_SET_MODE(CONTROL_MODE mode){
     flight_state.control_mode = mode;
 }
@@ -42,6 +50,12 @@ FLIGHT_STATE_RETURN_TYPE FLIGHT_STATE_SET_GPS_HOME(void){
     EMERGENCY_MODE_SET_GPS_HOME(gps);
 
     return FLIGHT_STATE_OKAY;
+}
+
+FLIGHT_STATE_RETURN_TYPE FLIGHT_STATE_PREFLIGHT_CHECK(void){
+    GPS_PROCESSED_T gps = GPS_GET_DATA();
+    if(gps.status.num_sv < minimum_gps_sats) return FLIGHT_STATE_FAIL;
+    
 }
 
 FLIGHT_STATE_GPS_HOME_POINT FLIGHT_STATE_GET_GPS_HOME(void){
