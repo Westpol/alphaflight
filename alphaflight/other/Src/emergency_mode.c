@@ -67,8 +67,7 @@ void EMERGENCY_MODE_RUN(void){
     SPI_INIT(SPI_DEVICE_IMU, &hspi1, GPIOC, LL_GPIO_PIN_4);   // initialize SPI devices
     SPI_INIT(SPI_DEVICE_MAGNETO, &hspi4, GPIOC, LL_GPIO_PIN_13);
 
-    int32_t imu_task_index = SCHEDULER_REGISTER_TASK(IMU_READ_DATA, 600, false, 500, 800, 25, "Gyro Read");  // init IMU and register task in case of DRDY mode
-    IMU_INIT(SPI_DEVICE_IMU, imu_task_index, &hdma_spi1_rx);
+    IMU_INIT(SPI_DEVICE_IMU, &hdma_spi1_rx);
 
     MAGNETO_INIT(SPI_DEVICE_MAGNETO);
 

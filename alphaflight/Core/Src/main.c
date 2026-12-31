@@ -278,11 +278,10 @@ int main(void)
   SPI_INIT(SPI_DEVICE_MAGNETO, &hspi4, GPIOC, LL_GPIO_PIN_13);
   FLIGHT_STATE_SET_BOOT_FLAG(SYSTEM_BOOT_FLAG_OFFSET_SPI_READY);
 
-  int32_t imu_task_index = SCHEDULER_REGISTER_TASK(IMU_READ_DATA, 600, false, 500, 800, 25, "Gyro Read");  // init IMU and register task in case of DRDY mode
-  if(IMU_INIT(SPI_DEVICE_IMU, imu_task_index, &hdma_spi1_rx) != IMU_OKAY) Error_Handler();
+  if(IMU_INIT(SPI_DEVICE_IMU, &hdma_spi1_rx) != IMU_OKAY) Error_Handler();
   FLIGHT_STATE_SET_BOOT_FLAG(SYSTEM_BOOT_FLAG_OFFSET_IMU_READY);
   
-  FS_LOAD_SUPERBLOCK();
+  FS_LOAD_SUPERBLOCK(); // load superblock for blackbox logging
 
 
   if(SERVO_INIT(TIM2, TIM3) != SERVO_OKAY) Error_Handler();

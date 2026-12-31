@@ -17,7 +17,6 @@ static imu_config_t config = {0};
 
 static uint32_t last_integration = 0;
 
-static int32_t imu_convert_task_index = -1;
 volatile static bool imu_set_up = false;
 
 VECT_3D_T gyro_bias = {0};
@@ -68,10 +67,9 @@ static IMU_RETURN_TYPE imu_setup(){
 }
 
 
-IMU_RETURN_TYPE IMU_INIT(SPI_DEVICE device, int32_t gyro_convert_task_index, DMA_HandleTypeDef* spi_rx_dma){
+IMU_RETURN_TYPE IMU_INIT(SPI_DEVICE device, DMA_HandleTypeDef* spi_rx_dma){
     spi_device = device;
     rx_dma = spi_rx_dma;
-    imu_convert_task_index = gyro_convert_task_index;
     imu.processed.quat.w = 1.0f;    // set to standard orientation
     imu_dma_tx[0] = LSM6DSO_READ_START_REG | LSM6DSO_READ;
     if(read_register(0x8F) != 108) return IMU_WRONG_ID; // check if IMU is registered
@@ -216,7 +214,6 @@ uint32_t IMU_READ_DATA(const task_info_t* task){
     if (HAL_DMA_GetState(rx_dma) != HAL_DMA_STATE_READY) return 0;
     imu_convert_data(&imu_dma_rx[1]);
     imu_update_quat();
-    SCHEDULER_DISABLE_TASK_BY_INDEX(imu_convert_task_index);
     #else
     uint8_t g_a_tx[13] = {0};
     uint8_t g_a_rx[13] = {0};
@@ -239,7 +236,7 @@ void IMU_DATA_READY_INTERRUPT_HANDLER(void){
 
 void IMU_DMA_FINISHED_INTERRUPT_HANDLER(void){
     SPI_STOP_CS(SPI_DEVICE_IMU);
-    SCHEDULER_ENABLE_TASK_BY_INDEX(imu_convert_task_index);
+    SCHEDULER_REGISTER_THROWAWAY_TASK(IMU_READ_DATA, 100, "Gyro Read");
 }
 #else
 void IMU_DATA_READY_INTERRUPT_HANDLER(void){

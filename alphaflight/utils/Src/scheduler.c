@@ -3,7 +3,7 @@
 #include "usb.h"
 
 #define num_tasks 100
-#define num_throwaway_tasks 25
+#define num_throwaway_tasks 50
 #define min_call_delta 100      // in us
 
 static struct{
@@ -21,10 +21,12 @@ void SCHEDULER_LOOP(void){
     while(1){
         
         // handling throwaway tasks (interrupt based tasks) once per planned task
+        __disable_irq();
         if(throwaway_scheduler.num_registered_tasks > 0){
-            task_t* throwaway_task = &throwaway_scheduler.task[throwaway_scheduler.num_registered_tasks - 1];
-            throwaway_task->func(&throwaway_task->info);
+            task_t throwaway_task = throwaway_scheduler.task[throwaway_scheduler.num_registered_tasks - 1];
             throwaway_scheduler.num_registered_tasks--;
+            __enable_irq();
+            throwaway_task.func(&throwaway_task.info);
         }
 
         uint32_t now = MICROS32();

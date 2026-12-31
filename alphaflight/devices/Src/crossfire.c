@@ -2,7 +2,6 @@
 #include "stm32h723xx.h"
 #include "stm32h7xx_hal_uart.h"
 #include "timer.h"
-#include <stdint.h>
 #include <string.h>
 
 #include "lsm6dso.h"

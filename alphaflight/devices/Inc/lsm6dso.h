@@ -73,7 +73,7 @@ typedef struct{
     imu_debug_t debug;
 }IMU_T;
 
-IMU_RETURN_TYPE IMU_INIT(SPI_DEVICE device, int32_t gyro_convert_task_index, DMA_HandleTypeDef* spi_rx_dma);
+IMU_RETURN_TYPE IMU_INIT(SPI_DEVICE device, DMA_HandleTypeDef* spi_rx_dma);
 
 
 uint32_t IMU_READ_DATA(const task_info_t* task);
