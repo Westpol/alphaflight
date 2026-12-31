@@ -6,7 +6,7 @@
 
 static bool boot_iwdg_reset_flag = false;
 static uint32_t reset_flags = 0;
-static FLIGHT_STATE flight_state = {0};
+static FLIGHT_STATE flight_state = {.system_flags = 0, .flight_flags = 0, .boot_flags = 0, .arm_status = FLIGHT_STATE_DISARMED, .control_mode = FLIGHT_STATE_CONTROL_MODE_DIRECT_LAW};
 static FLIGHT_STATE_GPS_HOME_POINT gps_home_point = {0};
 
 static const uint8_t* mode_names[] = {(const uint8_t*)"Disarmed", (const uint8_t*)"Direct", (const uint8_t*)"FBW", (const uint8_t*)"AP", (const uint8_t*)"Emergency"};
@@ -46,7 +46,7 @@ void FLIGHT_STATE_SET_MODE(CONTROL_MODE mode){
 
 const uint8_t* FLIGHT_STATE_GET_MODE_NAME(void){
     if(flight_state.arm_status == FLIGHT_STATE_DISARMED) return mode_names[0];
-    return mode_names[flight_state.flight_flags + 1];
+    return mode_names[flight_state.control_mode + 1];
 }
 
 FLIGHT_STATE_RETURN_TYPE FLIGHT_STATE_SET_GPS_HOME(void){
