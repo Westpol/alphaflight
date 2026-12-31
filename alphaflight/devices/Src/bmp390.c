@@ -9,7 +9,39 @@ static BARO_T baro = {0};
 
 static SPI_DEVICE spi_device;
 
-static Baro_Calibration baro_calibration = {0};
+struct Baro_Calibration{
+	uint16_t NVM_PAR_T1;
+	uint16_t NVM_PAR_T2;
+	int8_t NVM_PAR_T3;
+	int16_t NVM_PAR_P1;
+	int16_t NVM_PAR_P2;
+	int8_t NVM_PAR_P3;
+	int8_t NVM_PAR_P4;
+	uint16_t NVM_PAR_P5;
+	uint16_t NVM_PAR_P6;
+	int8_t NVM_PAR_P7;
+	int8_t NVM_PAR_P8;
+	int16_t NVM_PAR_P9;
+	int8_t NVM_PAR_P10;
+	int8_t NVM_PAR_P11;
+	float par_t1;
+	float par_t2;
+	float par_t3;
+	float par_p1;
+	float par_p2;
+	float par_p3;
+	float par_p4;
+	float par_p5;
+	float par_p6;
+	float par_p7;
+	float par_p8;
+	float par_p9;
+	float par_p10;
+	float par_p11;
+	float t_lin;
+};
+
+static struct Baro_Calibration baro_calibration = {0};
 
 static uint8_t read_register(uint8_t address);
 static BARO_RETURN_TYPE write_register(uint8_t address, uint8_t data);
@@ -19,8 +51,8 @@ static BARO_RETURN_TYPE baro_get_base();
 static BARO_RETURN_TYPE baro_convert_data_no_height(uint8_t* rx_val);
 static BARO_RETURN_TYPE baro_convert_data(uint8_t* rx_val);
 static float baro_get_altitude(float p, float p0);
-static float baro_compensate_temperature(uint32_t uncomp_temp, Baro_Calibration *calib_data);
-static float baro_compensate_pressure(uint32_t uncomp_press, Baro_Calibration *calib_data);
+static float baro_compensate_temperature(uint32_t uncomp_temp, struct Baro_Calibration *calib_data);
+static float baro_compensate_pressure(uint32_t uncomp_press, struct Baro_Calibration *calib_data);
 
 uint32_t BARO_READ_DATA(const task_info_t* task){
     uint8_t baro_read_tx[8] = {0};
@@ -155,7 +187,7 @@ static BARO_RETURN_TYPE baro_convert_data_no_height(uint8_t* rx_val){
     return BARO_OKAY;
 }
 
-static float baro_compensate_temperature(uint32_t uncomp_temp, Baro_Calibration *calib_data){
+static float baro_compensate_temperature(uint32_t uncomp_temp, struct Baro_Calibration *calib_data){
 	float partial_data1;
 	float partial_data2;
 	partial_data1 = (float)(uncomp_temp - calib_data->par_t1);
@@ -167,7 +199,7 @@ static float baro_compensate_temperature(uint32_t uncomp_temp, Baro_Calibration 
 	return calib_data->t_lin;
 }
 
-static float baro_compensate_pressure(uint32_t uncomp_press, Baro_Calibration *calib_data){
+static float baro_compensate_pressure(uint32_t uncomp_press, struct Baro_Calibration *calib_data){
 	/* Variable to store the compensated pressure */
 	float comp_press;
 	/* Temporary variables used for compensation */
