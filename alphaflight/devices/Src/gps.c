@@ -135,13 +135,13 @@ static GPS_RETURN_TYPE gps_convert_data(void){
 }
 
 GPS_RETURN_TYPE GPS_INIT(UART_HandleTypeDef* uart){   // Assumes UART already initialized with correct settings
-    if(uart == NULL) return GPS_INIT_FAULT;
+    if(uart == NULL) return GPS_FAIL;
     gps_uart = uart;
 
     HAL_UART_Receive_DMA(gps_uart, gps_dma_buffer, DMA_BUFFER_SIZE);
     __HAL_UART_ENABLE_IT(gps_uart, UART_IT_IDLE);
 
-    return GPS_INIT_OKAY;
+    return GPS_OKAY;
 }
 
 

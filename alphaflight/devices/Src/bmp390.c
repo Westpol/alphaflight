@@ -5,10 +5,6 @@
 #include "timer.h"
 #include "usb.h"
 
-static BARO_T baro = {0};
-
-static SPI_DEVICE spi_device;
-
 struct Baro_Calibration{
 	uint16_t NVM_PAR_T1;
 	uint16_t NVM_PAR_T2;
@@ -40,6 +36,10 @@ struct Baro_Calibration{
 	float par_p11;
 	float t_lin;
 };
+
+static BARO_T baro = {0};
+
+static SPI_DEVICE spi_device;
 
 static struct Baro_Calibration baro_calibration = {0};
 
