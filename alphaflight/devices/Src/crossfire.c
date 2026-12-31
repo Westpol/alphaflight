@@ -12,8 +12,6 @@
 
 static UART_HandleTypeDef* crsf_uart;
 
-static volatile int32_t crsf_parser_pid = -1;
-
 static volatile struct{
     uint16_t current_interrupt;
     uint16_t last_interrupt;
@@ -105,12 +103,10 @@ uint32_t CRSF_PARSE_DMA(const task_info_t* task){
     }
 
     crsf_parser.last_interrupt = package_end;
-    SCHEDULER_DISABLE_TASK_BY_INDEX(crsf_parser_pid);
     return 0;
 
     parsing_error:
         crsf_parser.last_interrupt = package_end;
-        SCHEDULER_DISABLE_TASK_BY_INDEX(crsf_parser_pid);
         return 0;
 
     parsing_error_crc:
@@ -121,14 +117,8 @@ uint32_t CRSF_PARSE_DMA(const task_info_t* task){
 }
 
 CRSF_RETURN_TYPE CRSF_UART_IDLE_CALLBACK(){
-    if(crsf_parser_pid == -1) return CRSF_FAIL;
     crsf_parser.current_interrupt = DMA_BUFFER_SIZE - __HAL_DMA_GET_COUNTER(crsf_uart->hdmarx);
-    SCHEDULER_ENABLE_TASK_BY_INDEX(crsf_parser_pid);
-    return CRSF_OKAY;
-}
-
-CRSF_RETURN_TYPE CRSF_SET_PARSER_TASK_PID(int32_t index){
-    crsf_parser_pid = index;
+    SCHEDULER_REGISTER_THROWAWAY_TASK(CRSF_PARSE_DMA, 100, "CRSF Parsing");
     return CRSF_OKAY;
 }
 

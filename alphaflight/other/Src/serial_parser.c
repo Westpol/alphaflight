@@ -14,7 +14,7 @@
 #include "power_measurement.h"
 #include "filesystem.h"
 
-static const char* commands[] = {"tasks\n", "debug\n", "save\n", "load default\n", "show gps\n", "show baro\n", "help\n", "passthrough osd\n", "passthrough gps\n", "show power\n", "blackbox status\n", "blackbox format\n", "blackbox start\n", "blackbox stop\n"};
+static const char* commands[] = {"tasks\n", "debug\n", "save\n", "load default\n", "show gps\n", "show baro\n", "help\n", "passthrough osd\n", "passthrough gps\n", "show power\n", "blackbox status\n", "blackbox format\n", "blackbox start\n", "blackbox stop\n", "throwaway tasks\n"};
 static const char* getset[] = {"get", "set"};
 static const char* devices[] = {"imu", "baro", "gps", "crsf", "servo", "osd", "logger"};
 //static const char* settings[][7] = {{"rate"}, {"rate", "offset"}, {"rate", "protocol"}, {"channel throttle", "channel pitch", "channel roll", "telemetry"}, {"aileron left", "aileron right", "pitch", "min", "max", "center", "direction"}, {"enable"}, {"rate", "log data"}};
@@ -109,6 +109,10 @@ SERIAL_PARSER_RETURN_TYPE SERIAL_PARSER_PARSE(uint8_t* buffer, uint32_t len){
                 USB_PRINTLN("Error while stopping log!\n");
             }
         break;
+
+        case 14:
+            SCHEDULER_PRINT_THROWAWAY_TASK_PAGE_SINGLE();
+        break;
     }
 
     if(command_type != -1){     // command was of fixed type, return here
@@ -191,6 +195,7 @@ static SERIAL_PARSER_RETURN_TYPE print_help(){
         "List of hard commands:\n"
         "help\t\t\tprints help page\n"
         "tasks\t\t\tprints all tasks and their respective CPU load\n"
+        "throwaway tasks\t\tprints all throwaway tasks ever registered and their respective CPU load\n"
         "debug\t\t\tprints debug value(s) set by user\n"
         "show [device]\t\tprints device data, devices available: [gps, baro, power]\n"
         "load default\t\tloads default config values in non permanent storage\n"

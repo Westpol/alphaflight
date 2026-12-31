@@ -9,8 +9,6 @@
 
 static UART_HandleTypeDef* gps_uart;
 
-static volatile int32_t gps_parser_task_index = -1;
-
 static volatile struct{
     uint16_t write_point;
     uint16_t read_point;
@@ -186,23 +184,15 @@ uint32_t GPS_PARSE_DMA(const task_info_t* task){
     }
 
     found_packet:
-        if(!new_uart_data_arrived) SCHEDULER_DISABLE_TASK_BY_INDEX(gps_parser_task_index);  // only deactivate if no new interrupt fired while parsing
         return 0;
 }
 
 
 GPS_RETURN_TYPE GPS_UART_IDLE_CALLBACK(){
-    if(gps_parser_task_index == -1) return GPS_FAIL;
     new_uart_data_arrived = true;
     gps_parser.write_point = DMA_BUFFER_SIZE - __HAL_DMA_GET_COUNTER(gps_uart->hdmarx);
-    SCHEDULER_ENABLE_TASK_BY_INDEX(gps_parser_task_index);
+    SCHEDULER_REGISTER_THROWAWAY_TASK(GPS_PARSE_DMA, 50, "GPS Parsing");
     return GPS_CALLBACK_OKAY;
-}
-
-GPS_RETURN_TYPE GPS_SET_PARSER_TASK_PID(int32_t index){
-    gps_parser_task_index = index;
-    SCHEDULER_DISABLE_TASK_BY_INDEX(gps_parser_task_index);
-    return GPS_OKAY;
 }
 
 GPS_PROCESSED_T GPS_GET_DATA(){
