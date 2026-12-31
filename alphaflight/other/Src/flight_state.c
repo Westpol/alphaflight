@@ -24,12 +24,20 @@ void FLIGHT_STATE_CHECK_RESET_FLAGS(void){
     boot_iwdg_reset_flag = (reset_flags & RCC_RSR_IWDG1RSTF) != 0;
 }
 
-void FLIGHT_STATE_SET_BOOT_FLAG(uint8_t flag_offset){
+void FLIGHT_STATE_SET_BOOT_FLAG(SYSTEM_BOOT_FLAG_OFFSETS flag_offset){
     flight_state.boot_flags |= ((uint32_t)1 << flag_offset);
 }
 
-void FLIGHT_STATE_RESET_BOOT_FLAG(uint8_t flag_offset){
+void FLIGHT_STATE_RESET_BOOT_FLAG(SYSTEM_BOOT_FLAG_OFFSETS flag_offset){
     flight_state.boot_flags &= ~((uint32_t)1 << flag_offset);
+}
+
+void FLIGHT_STATE_SET_ARM_MODE(ARMING_STATUS flag){
+    flight_state.arm_status = flag;
+}
+
+ARMING_STATUS FLIGHT_STATE_GET_ARM_MODE(void){
+    return flight_state.arm_status;
 }
 
 void FLIGHT_STATE_SET_MODE(CONTROL_MODE mode){
@@ -37,7 +45,8 @@ void FLIGHT_STATE_SET_MODE(CONTROL_MODE mode){
 }
 
 const uint8_t* FLIGHT_STATE_GET_MODE_NAME(void){
-    return mode_names[flight_state.control_mode];
+    if(flight_state.arm_status == FLIGHT_STATE_DISARMED) return mode_names[0];
+    return mode_names[flight_state.flight_flags + 1];
 }
 
 FLIGHT_STATE_RETURN_TYPE FLIGHT_STATE_SET_GPS_HOME(void){
