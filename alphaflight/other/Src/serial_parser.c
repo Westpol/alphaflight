@@ -1,6 +1,5 @@
 #include "serial_parser.h"
 
-#include <stdint.h>
 #include <string.h>
 
 #include "usbd_cdc_if.h"
@@ -13,6 +12,7 @@
 #include "serial_passthrough.h"
 #include "power_measurement.h"
 #include "filesystem.h"
+#include "independent_watchdog.h"
 
 static const char* commands[] = {"tasks\n", "debug\n", "save\n", "load default\n", "show gps\n", "show baro\n", "help\n", "passthrough osd\n", "passthrough gps\n", "show power\n", "blackbox status\n", "blackbox format\n", "blackbox start\n", "blackbox stop\n", "throwaway tasks\n"};
 static const char* getset[] = {"get", "set"};
@@ -73,10 +73,12 @@ SERIAL_PARSER_RETURN_TYPE SERIAL_PARSER_PARSE(uint8_t* buffer, uint32_t len){
         break;
 
         case 7:
+            IWDG_DISABLE();
             PASSTHROUGH_START(OSD_GET_UART());
         break;
 
         case 8:
+            IWDG_DISABLE();
             PASSTHROUGH_START(GPS_GET_UART());
         break;
 

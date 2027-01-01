@@ -1,8 +1,7 @@
-#include "common.h"
-
-
 #ifndef SERIAL_PARSER_H
 #define SERIAL_PARSER_H
+
+#include "common.h"
 
 typedef enum{
     SERIAL_PARSER_OKAY,
