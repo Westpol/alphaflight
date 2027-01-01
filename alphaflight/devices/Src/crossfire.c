@@ -2,7 +2,6 @@
 #include "stm32h723xx.h"
 #include "stm32h7xx_hal_uart.h"
 #include "timer.h"
-#include <stdint.h>
 #include <string.h>
 
 #include "lsm6dso.h"
@@ -19,7 +18,6 @@ static volatile struct{
 } crsf_parser = {0};
 
 #define DMA_BUFFER_SIZE 256
-
 #define DMA_IDX(i) ((i) & (DMA_BUFFER_SIZE - 1))
 
 __attribute__((section(".dma_rx"))) static uint8_t crsf_dma_buffer[DMA_BUFFER_SIZE] = {0};
@@ -27,13 +25,13 @@ __attribute__((section(".dma_tx"))) static uint8_t telemetry_data[64] = {0};
 static uint8_t crsf_packet[64] = {0};
 
 static CRSF_LINK_T crsf_fc_link_statistics = {0};
-
 static CRSF_CHANNELS_T crsf_fc_channels = {0};
+
+static uint8_t telemetry_counter = 0;
+
 
 static uint8_t crc8(const uint8_t * ptr, uint8_t len);
 static void CRSF_SEND_TELEMETRY(uint8_t telemetry_type);
-
-static uint8_t counter = 0;
 
 
 CRSF_RETURN_TYPE CRSF_INIT(UART_HandleTypeDef* uart){   // Assumes UART already initialized with correct settings
@@ -124,7 +122,7 @@ uint32_t CRSF_PARSE_DMA(const task_info_t* task){
             available--;
             counter++;
     }
-    
+
     crsf_parser.tail = tail;
     return 0;
 }
@@ -154,7 +152,7 @@ static uint8_t crc8tab[256] = {
     0x84, 0x51, 0xFB, 0x2E, 0x7A, 0xAF, 0x05, 0xD0, 0xAD, 0x78, 0xD2, 0x07, 0x53, 0x86, 0x2C, 0xF9
 };
 
-uint8_t crc8(const uint8_t * ptr, uint8_t len){
+static uint8_t crc8(const uint8_t * ptr, uint8_t len){
     uint8_t crc = 0;
     for (uint8_t i=0; i<len; i++)
         crc = crc8tab[crc ^ *ptr++];
@@ -163,16 +161,16 @@ uint8_t crc8(const uint8_t * ptr, uint8_t len){
 
 
 uint32_t CRSF_TELEMETRY(const task_info_t* task){
-    if((counter & 0x03) == 0){
+    if((telemetry_counter & 0x03) == 0){
         CRSF_SEND_TELEMETRY(0x21);
-    } else if((counter & 0x03) == 1){
+    } else if((telemetry_counter & 0x03) == 1){
         CRSF_SEND_TELEMETRY(0x08);
-    } else if((counter & 0x03) == 2){
+    } else if((telemetry_counter & 0x03) == 2){
         CRSF_SEND_TELEMETRY(0x02);
-    } else if((counter & 0x03) == 3){
+    } else if((telemetry_counter & 0x03) == 3){
         CRSF_SEND_TELEMETRY(0x23);
     }
-    counter++;
+    telemetry_counter++;
     return 0;
 }
 
