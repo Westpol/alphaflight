@@ -2,6 +2,7 @@
 #include "stm32h723xx.h"
 #include "stm32h7xx_hal_uart.h"
 #include "timer.h"
+#include <stdint.h>
 #include <string.h>
 
 #include "lsm6dso.h"
@@ -13,11 +14,14 @@
 static UART_HandleTypeDef* crsf_uart;
 
 static volatile struct{
-    uint16_t current_interrupt;
-    uint16_t last_interrupt;
+    uint16_t head;
+    uint16_t tail;
 } crsf_parser = {0};
 
-#define DMA_BUFFER_SIZE (STM32_WORD_SIZE * 4)
+#define DMA_BUFFER_SIZE 256
+
+#define DMA_IDX(i) ((i) & (DMA_BUFFER_SIZE - 1))
+
 __attribute__((section(".dma_rx"))) static uint8_t crsf_dma_buffer[DMA_BUFFER_SIZE] = {0};
 __attribute__((section(".dma_tx"))) static uint8_t telemetry_data[64] = {0};
 static uint8_t crsf_packet[64] = {0};
@@ -53,71 +57,80 @@ CRSF_LINK_T CRSF_GET_LINK_DATA(void){
 
 #define RAW_CHANNEL_TO_SERVO (1000.0f / 1639.0f)
 uint32_t CRSF_PARSE_DMA(const task_info_t* task){
-    uint16_t package_start = crsf_parser.last_interrupt;
-    uint16_t package_end = crsf_parser.current_interrupt;
+    uint16_t tail = crsf_parser.tail;
+    uint16_t head = crsf_parser.head;
+    uint16_t available = (head - tail) & (DMA_BUFFER_SIZE - 1);
+    uint16_t counter = 0;
 
-    if(crsf_dma_buffer[package_start] != 0xC8) goto parsing_error;  // check header
-    uint8_t len = crsf_dma_buffer[package_start + 1];   // store length
-    if(len < 2 || len > 62) goto parsing_error;     // sanity check length
-    uint16_t last_package_byte_pos = (package_start + 2 + len) % DMA_BUFFER_SIZE;
-    if(last_package_byte_pos > package_end) goto parsing_error_wrap;     // check if whole message has already arrived
-    
-    for(uint8_t i = 0; i < len; i++){
-        crsf_packet[i] = crsf_dma_buffer[(package_start + i + 2) % DMA_BUFFER_SIZE];
-    }
+    while(available >= 2 && counter < DMA_BUFFER_SIZE){
+        if(crsf_dma_buffer[tail] == 0xC8){  // search for 0xC8 (start byte)
+            uint8_t payload_len = crsf_dma_buffer[DMA_IDX(tail + 1)];    // next byte should be len byte
+            uint8_t frame_len = payload_len + 2;
+            if(frame_len < 4 || frame_len > 64) goto continue_parsing;  // sanity checks
+            if(frame_len > available) break;    // not enough data available yet
 
-    uint8_t crc = crc8(crsf_packet, len -1);
-    if(crc != crsf_packet[len - 1]) goto parsing_error_crc;
+            for(uint8_t i = 0; i < payload_len; i++){   // copy data to local buffer
+                crsf_packet[i] = crsf_dma_buffer[DMA_IDX(i + tail + 2)];
+            }
 
-    uint8_t type = crsf_packet[0];
+            if(crsf_packet[payload_len - 1] != crc8(crsf_packet, payload_len - 1)) goto continue_parsing;
 
-    if(type == 0x16){   // channels
-        crsf_fc_channels.channel_raw[0]  = (crsf_packet[1]       | crsf_packet[2] << 8) & 0x07FF;
-        crsf_fc_channels.channel_raw[1]  = (crsf_packet[2] >> 3  | crsf_packet[3] << 5) & 0x07FF;
-        crsf_fc_channels.channel_raw[2]  = (crsf_packet[3] >> 6  | crsf_packet[4] << 2 | crsf_packet[5] << 10) & 0x07FF;
-        crsf_fc_channels.channel_raw[3]  = (crsf_packet[5] >> 1  | crsf_packet[6] << 7) & 0x07FF;
-        crsf_fc_channels.channel_raw[4]  = (crsf_packet[6] >> 4  | crsf_packet[7] << 4) & 0x07FF;
-        crsf_fc_channels.channel_raw[5]  = (crsf_packet[7] >> 7  | crsf_packet[8] << 1 | crsf_packet[9] << 9) & 0x07FF;
-        crsf_fc_channels.channel_raw[6]  = (crsf_packet[9] >> 2  | crsf_packet[10] << 6) & 0x07FF;
-        crsf_fc_channels.channel_raw[7]  = (crsf_packet[10] >> 5 | crsf_packet[11] << 3) & 0x07FF;
+            uint8_t type = crsf_packet[0];
 
-        crsf_fc_channels.channel_raw[8]  = (crsf_packet[12]      | crsf_packet[13] << 8) & 0x07FF;
-        crsf_fc_channels.channel_raw[9]  = (crsf_packet[13] >> 3 | crsf_packet[14] << 5) & 0x07FF;
-        crsf_fc_channels.channel_raw[10] = (crsf_packet[14] >> 6 | crsf_packet[15] << 2 | crsf_packet[16] << 10) & 0x07FF;
-        crsf_fc_channels.channel_raw[11] = (crsf_packet[16] >> 1 | crsf_packet[17] << 7) & 0x07FF;
-        crsf_fc_channels.channel_raw[12] = (crsf_packet[17] >> 4 | crsf_packet[18] << 4) & 0x07FF;
-        crsf_fc_channels.channel_raw[13] = (crsf_packet[18] >> 7 | crsf_packet[19] << 1 | crsf_packet[20] << 9) & 0x07FF;
-        crsf_fc_channels.channel_raw[14] = (crsf_packet[20] >> 2 | crsf_packet[21] << 6) & 0x07FF;
-        crsf_fc_channels.channel_raw[15] = (crsf_packet[21] >> 5 | crsf_packet[22] << 3) & 0x07FF;
+            if(type == 0x16){   // channels
+                if(payload_len != 24) goto continue_parsing;
+                crsf_fc_channels.channel_raw[0]  = (crsf_packet[1]       | crsf_packet[2] << 8) & 0x07FF;
+                crsf_fc_channels.channel_raw[1]  = (crsf_packet[2] >> 3  | crsf_packet[3] << 5) & 0x07FF;
+                crsf_fc_channels.channel_raw[2]  = (crsf_packet[3] >> 6  | crsf_packet[4] << 2 | crsf_packet[5] << 10) & 0x07FF;
+                crsf_fc_channels.channel_raw[3]  = (crsf_packet[5] >> 1  | crsf_packet[6] << 7) & 0x07FF;
+                crsf_fc_channels.channel_raw[4]  = (crsf_packet[6] >> 4  | crsf_packet[7] << 4) & 0x07FF;
+                crsf_fc_channels.channel_raw[5]  = (crsf_packet[7] >> 7  | crsf_packet[8] << 1 | crsf_packet[9] << 9) & 0x07FF;
+                crsf_fc_channels.channel_raw[6]  = (crsf_packet[9] >> 2  | crsf_packet[10] << 6) & 0x07FF;
+                crsf_fc_channels.channel_raw[7]  = (crsf_packet[10] >> 5 | crsf_packet[11] << 3) & 0x07FF;
 
-        for(int i = 0; i < CRSF_NUM_CHANNELS; i++){
-            crsf_fc_channels.channel[i] = UTILS_MIN_MAX_UI((crsf_fc_channels.channel_raw[i] - 173) * RAW_CHANNEL_TO_SERVO + 1000, 1000, 2000);
+                crsf_fc_channels.channel_raw[8]  = (crsf_packet[12]      | crsf_packet[13] << 8) & 0x07FF;
+                crsf_fc_channels.channel_raw[9]  = (crsf_packet[13] >> 3 | crsf_packet[14] << 5) & 0x07FF;
+                crsf_fc_channels.channel_raw[10] = (crsf_packet[14] >> 6 | crsf_packet[15] << 2 | crsf_packet[16] << 10) & 0x07FF;
+                crsf_fc_channels.channel_raw[11] = (crsf_packet[16] >> 1 | crsf_packet[17] << 7) & 0x07FF;
+                crsf_fc_channels.channel_raw[12] = (crsf_packet[17] >> 4 | crsf_packet[18] << 4) & 0x07FF;
+                crsf_fc_channels.channel_raw[13] = (crsf_packet[18] >> 7 | crsf_packet[19] << 1 | crsf_packet[20] << 9) & 0x07FF;
+                crsf_fc_channels.channel_raw[14] = (crsf_packet[20] >> 2 | crsf_packet[21] << 6) & 0x07FF;
+                crsf_fc_channels.channel_raw[15] = (crsf_packet[21] >> 5 | crsf_packet[22] << 3) & 0x07FF;
+
+                for(int i = 0; i < CRSF_NUM_CHANNELS; i++){
+                    crsf_fc_channels.channel[i] = UTILS_MIN_MAX_UI((crsf_fc_channels.channel_raw[i] - 173) * RAW_CHANNEL_TO_SERVO + 1000, 1000, 2000);
+                }
+
+                crsf_fc_channels.timestamp = MICROS32();
+            }
+
+            if(type == 0x14){   // link stats
+                if(payload_len != 12) goto continue_parsing;
+                uint8_t *dst = (uint8_t*)&crsf_fc_link_statistics;
+                for(uint8_t i = 0; i < payload_len - 2; i++){
+                    dst[i] = crsf_packet[i + 1];
+                }
+                crsf_fc_link_statistics.timestamp = MICROS32();
+            }
+            
+            tail = DMA_IDX(tail + frame_len);
+            available -= frame_len;
+            crsf_parser.tail = tail;
+            continue;
         }
 
-        crsf_fc_channels.timestamp = MICROS32();
+        continue_parsing:
+            tail = (tail + 1) % DMA_BUFFER_SIZE;
+            available--;
+            counter++;
     }
-
-    if(type == 0x14){   // link stats
-        memcpy(&crsf_fc_link_statistics, &crsf_packet[1], len - 2);
-        crsf_fc_link_statistics.timestamp = MICROS32();
-    }
-
-    crsf_parser.last_interrupt = package_end;
+    
+    crsf_parser.tail = tail;
     return 0;
-
-    parsing_error:
-        crsf_parser.last_interrupt = package_end;
-        return 0;
-
-    parsing_error_crc:
-        goto parsing_error;
-
-    parsing_error_wrap:
-        goto parsing_error;
 }
 
 CRSF_RETURN_TYPE CRSF_UART_IDLE_CALLBACK(){
-    crsf_parser.current_interrupt = DMA_BUFFER_SIZE - __HAL_DMA_GET_COUNTER(crsf_uart->hdmarx);
+    crsf_parser.head = DMA_BUFFER_SIZE - __HAL_DMA_GET_COUNTER(crsf_uart->hdmarx);
     SCHEDULER_REGISTER_THROWAWAY_TASK(CRSF_PARSE_DMA, 100, "CRSF Parsing");
     return CRSF_OKAY;
 }

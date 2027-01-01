@@ -22,7 +22,7 @@ typedef struct{
     uint32_t timestamp;
 } CRSF_CHANNELS_T;
 
-typedef struct{
+typedef struct __attribute((packed)){
     uint8_t     up_rssi_ant1;       // Uplink RSSI Antenna 1 (dBm * -1)
     uint8_t     up_rssi_ant2;       // Uplink RSSI Antenna 2 (dBm * -1)
     uint8_t     up_link_quality;    // Uplink Package success rate / Link quality (%)

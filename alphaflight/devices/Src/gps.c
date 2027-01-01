@@ -1,14 +1,11 @@
 #include "gps.h"
 
-#include <stdint.h>
 #include <string.h>
 #include <time.h>
 
 #include "stm32h7xx_hal_uart.h"
 #include "timer.h"
 #include "usb.h"
-
-#define DMA_IDX(i) ((i) & (DMA_BUFFER_SIZE - 1))
 
 static UART_HandleTypeDef* gps_uart;
 
@@ -66,6 +63,9 @@ static struct __attribute__((packed)){
 } gps_nav_pvt;
 
 #define DMA_BUFFER_SIZE 512
+
+#define DMA_IDX(i) ((i) & (DMA_BUFFER_SIZE - 1))
+
 __attribute__((section(".dma_rx"))) static uint8_t gps_dma_buffer[DMA_BUFFER_SIZE] = {0};
 
 static GPS_PROCESSED_T gps_processed = {0};
