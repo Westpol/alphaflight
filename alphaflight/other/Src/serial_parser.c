@@ -74,15 +74,15 @@ SERIAL_PARSER_RETURN_TYPE SERIAL_PARSER_PARSE(uint8_t* buffer, uint32_t len){
         break;
 
         case 7:
-            IWDG_DISABLE();
             if(FLIGHT_STATE_GET_ARM_MODE() != FLIGHT_STATE_DISARMED) return SERIAL_PARSER_FAIL;
+            IWDG_DISABLE();
             PASSTHROUGH_START(OSD_GET_UART());
             IWDG_ENABLE();
         break;
 
         case 8:
-            IWDG_DISABLE();
             if(FLIGHT_STATE_GET_ARM_MODE() != FLIGHT_STATE_DISARMED) return SERIAL_PARSER_FAIL;
+            IWDG_DISABLE();
             PASSTHROUGH_START(GPS_GET_UART());
             IWDG_ENABLE();
         break;
